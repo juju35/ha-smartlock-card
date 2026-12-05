@@ -75,7 +75,9 @@ test("scripts/screenshots.mjs renders at a fixed time with every animation pause
   assert.match(src, /page\.clock\.install\(/);
   assert.match(src, /page\.clock\.pauseAt\(/);
   assert.match(src, /timezoneId:/);
-  assert.match(src, /shadowRoot\.getAnimations\(\)/);
+  assert.match(src, /root\.getAnimations\(\)/);
+  assert.match(src, /walk\(el\.shadowRoot\)/);
+  assert.match(src, /--disable-partial-raster/);
   // The stills: picture inlined and animations set to 0 before the screenshot.
   const still = src.slice(src.indexOf("for (const s of shots)"), src.indexOf("async function makeGif"));
   assert.match(still, /await inlinePicture\(page\);\s*await setAnimations\(page, 0\);[\s\S]*page\.screenshot/);

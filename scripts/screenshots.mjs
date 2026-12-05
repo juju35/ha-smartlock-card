@@ -115,10 +115,17 @@ async function inlinePicture(page) {
     img.replaceWith(svg);
   });
 }
+// The animations are taken from the document and every shadow root, nested ones included: a root's getAnimations()
+// also holds those of ::before / ::after, which Element.getAnimations() leaves out.
 const setAnimations = (page, t) =>
   page.evaluate((t) => {
-    const card = document.getElementById("root").firstElementChild;
-    for (const a of [...document.getAnimations(), ...card.shadowRoot.getAnimations()]) {
+    const anims = new Set();
+    const walk = (root) => {
+      for (const a of root.getAnimations()) anims.add(a);
+      for (const el of root.querySelectorAll("*")) if (el.shadowRoot) walk(el.shadowRoot);
+    };
+    walk(document);
+    for (const a of anims) {
       a.pause();
       a.currentTime = t;
     }
@@ -128,7 +135,12 @@ const setAnimations = (page, t) =>
 const work = mkdtempSync(join(tmpdir(), "sl-shots-"));
 const save = (tmp, rel) => console.log(`${replaceIfChanged(tmp, `${root}${rel}`) ? "updated  " : "unchanged"} ${rel}`);
 
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+// --disable-partial-raster: a repaint redraws whole tiles. With partial raster, only the changed area of a tile is
+// redrawn over its previous content, so anti-aliased edges depended on the frames drawn before (CI timing).
+const browser = await chromium.launch({
+  args: ["--disable-partial-raster"],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+});
 for (const s of shots) {
   const page = await openCard(browser, s);
   for (const sel of s.clicks || []) {

@@ -50,10 +50,8 @@ export const FULL_STYLE = `
   .tile .v { font-size: 14px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
   .tile.warn .v, .tile.crit .v { color: var(--ink); }
   .settings { display: flex; flex-wrap: wrap; gap: 6px; }
-  .settings .btn { font-weight: 400; padding: 6px 12px 6px 8px; }
+  .settings .btn { font-weight: 400; padding: 5px 11px 5px 7px; }
   .settings .btn .icon { color: var(--secondary-text-color); }
-  .settings .btn.on { background: color-mix(in srgb, var(--sl-accent) 16%, transparent);
-                      color: color-mix(in srgb, var(--sl-accent) 40%, var(--primary-text-color, #212121)); }
   .settings .btn.on .icon { color: var(--sl-accent); }
   .settings .btn .val { color: var(--secondary-text-color); }
   .activity { display: flex; flex-direction: column; }

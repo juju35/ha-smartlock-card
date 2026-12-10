@@ -134,8 +134,6 @@ export class SmartLockEditorBase extends HTMLElement {
     const toggles = this._toggles();
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => t(this._hass, this._config, s.name);
-      this._form.computeHelper = (s) => (s.name === "zoom" ? t(this._hass, this._config, "zoom_helper") : undefined);
       this._form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const config = { ...ev.detail.value };
@@ -161,10 +159,16 @@ export class SmartLockEditorBase extends HTMLElement {
       this._dataDeps = dataDeps;
       this._form.data = data;
     }
-    const schemaDeps = [lang(h, this._config), h.entities, this._config.show_picture, this._config.show_controls, this._config.illustration];
+    // The schema carries translated option labels: it is set again when they change too, e.g. once the language's
+    // translations have loaded after a first render in English, with new label functions so that the field names
+    // are translated again as well.
+    const schema = this._schema();
+    const schemaDeps = [lang(h, this._config), h.entities, JSON.stringify(schema)];
     if (!same(this._schemaDeps, schemaDeps)) {
       this._schemaDeps = schemaDeps;
-      this._form.schema = this._schema();
+      this._form.computeLabel = (s) => t(this._hass, this._config, s.name);
+      this._form.computeHelper = (s) => (s.name === "zoom" ? t(this._hass, this._config, "zoom_helper") : undefined);
+      this._form.schema = schema;
     }
   }
 }

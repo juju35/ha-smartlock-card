@@ -980,3 +980,47 @@ test("full card: the door is said once, big in the hero; the banner sub-line kee
   const mini = newCard(makeHass(st), {}, sl.SmartLockMiniCard).shadowRoot.innerHTML;
   assert.match(mini, /class="sub clickable"[^>]*><span class="more warn"[^>]*>Door open/);
 });
+
+test("editor: schema and labels set again once the language's translations are in", () => {
+  // Until its file has loaded, a language reads the English texts (scripts/i18n-split.mjs).
+  const fr = { ...sl.STRINGS.fr };
+  for (const k of Object.keys(fr)) sl.STRINGS.fr[k] = sl.STRINGS.en[k];
+  try {
+    const ed = sl.SmartLockCard.getConfigElement();
+    ed._form = {}; // stands in for ha-form (no DOM here)
+    const config = { entity: "lock.porte_entree", language: "fr" };
+    ed.hass = makeHass();
+    ed.setConfig(config);
+    const [schema, label] = [ed._form.schema, ed._form.computeLabel];
+    assert.equal(label({ name: "language" }), sl.STRINGS.en.language);
+    Object.assign(sl.STRINGS.fr, fr);
+    // The redraw the translations loader asks for once the file is in.
+    ed.setConfig(config);
+    assert.notEqual(ed._form.schema, schema);
+    assert.notEqual(ed._form.computeLabel, label);
+    assert.ok(JSON.stringify(ed._form.schema).includes(JSON.stringify(fr.lang_auto)));
+    assert.equal(ed._form.computeLabel({ name: "language" }), fr.language);
+  } finally {
+    Object.assign(sl.STRINGS.fr, fr);
+  }
+});
+
+test("charter: no filled button — an outline on a see-through face, at rest and active, on both cards and in the popup", () => {
+  const popup = newCard(makeHass());
+  click(popup, { action: "unlock" });
+  assert.match(popup.shadowRoot.innerHTML, /data-action="confirm_cancel"/);
+  for (const card of [newCard(makeHass()), newCard(makeHass(), {}, sl.SmartLockMiniCard), popup]) {
+    const css = [...card.shadowRoot.innerHTML.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+    // Every rule that styles a button (outside of hover) leaves its face see-through.
+    for (const [, sel, body] of css.matchAll(/([^{}]*\.btn[^{}]*)\{([^}]*)\}/g)) {
+      if (/:hover/.test(sel)) continue;
+      const bg = body.match(/background(?:-color)?:\s*([^;]+)/);
+      if (bg) assert.equal(bg[1].trim(), "transparent", `${sel.trim()} is filled: ${bg[1]}`);
+    }
+    const btn = css.match(/\.btn \{([^}]*)\}/)[1];
+    assert.match(btn, /border: 1px solid color-mix\(in srgb, var\(--primary-text-color, #212121\) 18%, transparent\)/);
+    assert.match(btn, /border-radius: 18px/);
+    assert.match(css, /\.btn\.primary, \.btn\.on \{ border-color: color-mix\(in srgb, var\(--sl-accent\) 60%, transparent\); color: color-mix\(in srgb, var\(--sl-accent\) 40%/);
+    if (/\.tile \{/.test(css)) assert.match(css, /\.tile \{[^}]*border-radius: 10px/);
+  }
+});

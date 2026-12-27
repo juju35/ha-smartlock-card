@@ -400,12 +400,23 @@ export class SmartLockBase extends HTMLElement {
     return id ? this._hass.states[id] : undefined;
   }
 
+  // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
+  _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
   // The status pill goes on the title row, right after the title, only when the whole title and the pill's whole
   // label fit there; otherwise it takes its own line under the subtitle (the subtitle then on one line). In the
   // banner, when title, subtitle and pill still do not fit above the ground strip (or the pill's label runs past the
   // text, over the picture), the pill keeps its dot only.
   // Measured after each render and on every new width (or once the web font is loaded), never by a fixed width.
-  _fitPill() {
+  _measurePill() {
     // Home Assistant's <ha-card> (a Lit element) lays out its content only from its first update, a microtask after
     // it is connected: measured before, everything is 0 px wide and the pill lands on the wrong line. Fitted then.
     const card = this.shadowRoot?.querySelector?.("ha-card");

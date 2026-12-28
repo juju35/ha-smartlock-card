@@ -16,6 +16,7 @@ export const shots = withTwins([
   { file: "card-jammed", type: "smartlock-card", theme: "dark", width: 460, config: { entity: "lock.garage", show_activity: false }, overrides: jammed },
   { file: "mini-card", type: "smartlock-mini-card", theme: "light", width: 380, config: {} },
   { file: "mini-card-garage", type: "smartlock-mini-card", theme: "light", width: 380, config: { entity: "lock.garage" } },
+  { file: "mini-card-room", type: "smartlock-mini-card", theme: "light", width: 380, config: { entity: "lock.garage", room_type: "garage" } },
   { file: "mini-card-zoom", type: "smartlock-mini-card", theme: "light", width: 460, config: {}, clicks: [".zoom"] },
 ]);
 

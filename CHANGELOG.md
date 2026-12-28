@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0 - 2026-12-28
+
+### Features
+- **`room_type`**: choose the room around the door of the illustrated header, in YAML or in the visual editor: `none` for a plain wall, or one of 26 rooms (garage, laundry, veranda…) with its walls, its floor and its furniture. Without it, the entrance as before.
+
+
 ## 1.12.10 - 2026-12-27
 
 ### Fixes

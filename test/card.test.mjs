@@ -1024,3 +1024,12 @@ test("charter: no filled button — an outline on a see-through face, at rest an
     if (/\.tile \{/.test(css)) assert.match(css, /\.tile \{[^}]*border-radius: 10px/);
   }
 });
+
+test("room_type: another room around the door, without the plant and the keys", () => {
+  const banner = (config) => newCard(makeHass(), config).shadowRoot.innerHTML;
+  assert.match(banner({}), /<path class="sl-pot"/);
+  const garage = banner({ room_type: "garage" });
+  assert.match(garage, /<svg class="room-furniture"[\s\S]*class="sl-lock"/);
+  assert.doesNotMatch(garage, /<path class="sl-pot"|<div class="ground"/);
+  assert.doesNotMatch(banner({ room_type: "none" }), /<svg class="room-furniture"/);
+});

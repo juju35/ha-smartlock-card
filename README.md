@@ -164,6 +164,7 @@ language: fr
 | `finish` | both | Per model | Finish of the drawn picture: `white`, `black` or `steel` |
 | `illustration` | both | `true` | Illustrated header, 90 px high: the name and the state on the wall at the left, the door with the lock picture centred on it at the right, a floor strip under the whole width. The mini card shows the battery and the buttons under it. On a narrow card (300 px or less) the door gives its room to the text, and the full card shows the picture in its body. `false`: classic header |
 | `illustration_theme` | both | `auto` | `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
+| `room_type` | both | — | The room around the door of the illustrated header. Not set: the entrance. `none`: a plain wall; or a room, with its walls, its floor and its furniture: `living`, `kitchen`, `dining`, `bedroom`, `kids`, `nursery`, `teen`, `guest`, `bathroom`, `toilets`, `hallway`, `entry`, `office`, `laundry`, `garage`, `workshop`, `cellar`, `attic`, `cinema`, `gym`, `games`, `loggia`, `veranda`, `terrace`, `garden`, `pool` |
 | `show_icon` | both | `true` | 40 px mdi state icon in the header, in the state color (green locked, amber unlocked, blue while moving, red jammed, grey unknown). On the full card, the zoomed-in mini and the illustrated mini it sits at the left of the title; on the **compact** classic mini card (`illustration: false`) it is only a fallback, shown when the picture is off |
 | `show_picture` | both | `true` | The model lock picture (same as `image: none` when `false`). In the illustrated header it is drawn on the door; on the **compact** classic mini card (`illustration: false`) it is the header icon, turn it off to fall back to the mdi state icon |
 | `show_controls` | both | `true` | Lock / Unlock buttons (a single toggle button on the mini card) |
@@ -258,6 +259,7 @@ Mini card for the front door and for the garage lock:
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/mini-card.png" alt="mini card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/mini-card-dark.png" alt="mini card dark" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/mini-card-garage.png" alt="mini card garage" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/mini-card-garage-dark.png" alt="mini card garage dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/mini-card-room.png" alt="the garage lock in the garage, room_type: garage" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/mini-card-room-dark.png" alt="the garage lock in the garage, room_type: garage, dark" width="400"> |
 
 Lock asking for a code, and jammed lock:
 

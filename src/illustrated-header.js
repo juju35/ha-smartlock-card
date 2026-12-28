@@ -2,6 +2,7 @@
 // Illustrated header: the inside of the entrance door, the lock drawn big in the middle of the door
 // ---------------------------------------------------------------------------
 import { ANIM_CSS } from "./pictures.js";
+import { ROOM_STYLE } from "./room-scene.js";
 
 // Night picture: forced by illustration_theme, else Home Assistant's dark mode alone (a light theme keeps the day
 // picture after sunset).
@@ -22,8 +23,8 @@ export const inlineLock = (svg, uid, x, y, w, h) =>
     .replace(/url\(#(\w+)\)/g, `url(#sl${uid}-$1)`);
 
 // The scene, 160 × 80 at 1 px per unit: the door in the middle (x 44-116), a plant at its left, a light switch
-// and a key hook at its right. `lock` is drawn on the door leaf (x 48-112, y 6-80), centred on it.
-export const doorScene = (lock) => {
+// and a key hook at its right (left out in another room, `inRoom`). `lock` is drawn on the door leaf (x 48-112, y 6-80), centred on it.
+export const doorScene = (lock, inRoom = false) => {
   const leaves = [
     [21, 53, 0, 3.4, 10],
     [16.5, 57, -32, 3, 8.5],
@@ -34,14 +35,14 @@ export const doorScene = (lock) => {
     .map(([x, y, r, rx, ry], i) => `<ellipse class="sl-plant${i % 2 ? " dk" : ""}" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${r} ${x} ${y})"/>`)
     .join("");
   return `<svg class="sl-scene" viewBox="0 0 160 80" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-    ${leaves}<path class="sl-pot" d="M12 66H30L28 80H14Z"/><rect class="sl-pot rim" x="11" y="65" width="20" height="3" rx="1"/>
+    ${inRoom ? "" : `${leaves}<path class="sl-pot" d="M12 66H30L28 80H14Z"/><rect class="sl-pot rim" x="11" y="65" width="20" height="3" rx="1"/>`}
     <rect class="sl-frame" x="44" y="2" width="72" height="78" rx="1"/>
     <rect class="sl-leaf" x="48" y="6" width="64" height="74"/>
     <rect class="sl-panel" x="54" y="12" width="52" height="26" rx="1.5"/><rect class="sl-panel" x="54" y="44" width="52" height="30" rx="1.5"/>
     <rect class="sl-hinge" x="47" y="14" width="2.4" height="7" rx=".6"/><rect class="sl-hinge" x="47" y="62" width="2.4" height="7" rx=".6"/>
-    <rect class="sl-switch" x="124" y="38" width="8" height="11" rx="1.5"/><rect class="sl-switch key" x="126" y="40.5" width="4" height="6" rx=".8"/>
+    ${inRoom ? "" : `<rect class="sl-switch" x="124" y="38" width="8" height="11" rx="1.5"/><rect class="sl-switch key" x="126" y="40.5" width="4" height="6" rx=".8"/>
     <g transform="translate(146 34)"><rect class="sl-hook" x="-6" y="0" width="12" height="4" rx="1"/>
-      <path class="sl-key" d="M-3 4v7M3 4v5"/><circle class="sl-keyring" cx="-3" cy="13" r="2"/><circle class="sl-keyring" cx="3" cy="11" r="2"/></g>
+      <path class="sl-key" d="M-3 4v7M3 4v5"/><circle class="sl-keyring" cx="-3" cy="13" r="2"/><circle class="sl-keyring" cx="3" cy="11" r="2"/></g>`}
     ${lock}
   </svg>`;
 };
@@ -52,7 +53,7 @@ export const doorScene = (lock) => {
 export const PILL_GROUND_PX = 10;
 export const PILL_GAP_PX = 8;
 
-export const BANNER_STYLE = `
+export const BANNER_STYLE = `${ROOM_STYLE}
   ${ANIM_CSS}
   .banner { position: relative; overflow: hidden; height: 90px; --g: 10px; --scene-w: min(160px, 40cqw, max(100cqw - 265px, 28cqw)); color: #0d2a45;
             background: repeating-linear-gradient(180deg, transparent 0 5.8px, #e2d6c6 5.8px 6.5px) #efe6da; }

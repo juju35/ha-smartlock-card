@@ -4,6 +4,8 @@ import "./card-picker.js";
 import "./core.js";
 import "./pictures.js";
 import "./i18n/strings.js";
+import "./room-furniture.js";
+import "./room-scene.js";
 import "./illustrated-header.js";
 import "./helpers.js";
 import "./registry-based-resolution.js";

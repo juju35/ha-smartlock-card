@@ -5,6 +5,7 @@ import { DEFAULT_COLLAPSED, DEFAULT_CONFIRM } from "./core.js";
 import { FAMILIES } from "./pictures.js";
 import { lang, t } from "./helpers.js";
 import { SmartLockCard } from "./full-card.js";
+import { ROOM_TYPES } from "./room-scene.js";
 
 export class SmartLockEditorBase extends HTMLElement {
   // [name, default]
@@ -37,7 +38,7 @@ export class SmartLockEditorBase extends HTMLElement {
     const picture = this._config.show_picture !== false;
     const controls = this._config.show_controls !== false;
     const illustrated = this._config.illustration !== false;
-    const drop = new Set([...(picture ? [] : ["image", "finish"]), ...(controls ? [] : ["show_open", "confirm"]), ...(illustrated ? [] : ["illustration_theme"])]);
+    const drop = new Set([...(picture ? [] : ["image", "finish"]), ...(controls ? [] : ["show_open", "confirm"]), ...(illustrated ? [] : ["illustration_theme", "room_type"])]);
     const keep = (f) => !drop.has(f.name);
     return [
       { name: "entity", selector: { entity: { domain: "lock" } } },
@@ -66,6 +67,7 @@ export class SmartLockEditorBase extends HTMLElement {
         name: "illustration_theme",
         selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } },
       },
+      { name: "room_type", selector: { select: { mode: "dropdown", options: ["default", ...ROOM_TYPES].map((v) => ({ value: v, label: tr(`room_${v}`) })) } } },
       ...this.constructor.extraFields(tr),
       {
         type: "grid",
@@ -137,7 +139,7 @@ export class SmartLockEditorBase extends HTMLElement {
       this._form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const config = { ...ev.detail.value };
-        const defaults = { ...Object.fromEntries(toggles), image: "auto", illustration_theme: "auto", ...this.constructor.selects };
+        const defaults = { ...Object.fromEntries(toggles), image: "auto", illustration_theme: "auto", room_type: "default", ...this.constructor.selects };
         // Keep the YAML minimal: drop empty values and options left at their default.
         for (const [k, v] of Object.entries(config))
           if (v === "" || v === undefined || v === null || (k in defaults && JSON.stringify(v) === JSON.stringify(defaults[k]))) delete config[k];
@@ -146,7 +148,7 @@ export class SmartLockEditorBase extends HTMLElement {
       });
       this.appendChild(this._form);
     }
-    const data = { image: "auto", illustration_theme: "auto", ...this.constructor.selects, ...this._config };
+    const data = { image: "auto", illustration_theme: "auto", room_type: "default", ...this.constructor.selects, ...this._config };
     for (const [name, def] of toggles) if (data[name] === undefined) data[name] = def;
     if (!data.entity) data.entity = SmartLockCard.getStubConfig(this._hass).entity;
     this._form.hass = this._hass;

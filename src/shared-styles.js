@@ -7,6 +7,7 @@ import { ICONS, PILL_GAP_PX, PILL_GROUND_PX, doorScene, inlineLock, isNight } fr
 import { ago, domainOf, esc, lang, num, pretty, svgIcon, t, valid } from "./helpers.js";
 import { describe, findLock, name, siblingsOf } from "./registry-based-resolution.js";
 import { STRINGS } from "./i18n/strings.js";
+import { fitRoom, roomBackdrop, roomTypeOf } from "./room-scene.js";
 
 export const BASE_STYLE = `
   :host { --sl-ok: var(--success-color, #43a047); --sl-warn: var(--warning-color, #ffa600); --sl-crit: var(--error-color, #db4437);
@@ -445,6 +446,7 @@ export class SmartLockBase extends HTMLElement {
       });
       if (out) t.classList.add("pill-dot");
     }
+    fitRoom(this.shadowRoot);
   }
 
   _watchPill() {
@@ -776,8 +778,10 @@ export class SmartLockBase extends HTMLElement {
   // `door`: false on the full card, whose hero shows the door sensor (the sub-line then keeps the last change).
   _banner(lock, m, state, door = true) {
     const id = esc(lock.entity_id);
-    return `<div class="banner${isNight(this._hass, this._config) ? " night" : ""}">
-        ${doorScene(this._doorLock(lock, state))}<div class="ground"></div>
+    const night = isNight(this._hass, this._config);
+    const room = roomTypeOf(this._config);
+    return `<div class="banner${night ? " night" : ""}">
+        ${room ? roomBackdrop(room, night, [376, 44, 62, 48]) : ""}${doorScene(this._doorLock(lock, state), !!room)}${room ? "" : '<div class="ground"></div>'}
         <div class="htext">
           ${this._badge(lock, state)}
           <div class="titles">

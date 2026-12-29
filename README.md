@@ -228,6 +228,7 @@ entities:
 | `title` | string | the room's name | Card title |
 | `sort` | string | `state`, or `config` with `entities` | `state` (what is not locked first), `config` (the order of the list) or `name`. The tiles keep their places for a minute after they moved or the card was touched (ten seconds for a new alert), and while one is unfolded: never under a finger about to tap again. |
 | `columns` | number | `2` | Tiles in a row, 1 to 4; one on a very narrow card |
+| `fold` | boolean / `auto` | — | Folds the card on its header, with the button of the mini cards: `true` folded, `false` unfolded, `auto` unfolded when a lock is unlocked, or something is wrong. Not set, nothing folds. **YAML only** |
 | `illustration` | boolean | `true` | The illustrated header (`false`: the plain header) |
 | `illustration_theme` | string | `auto` | `auto` (night with a dark theme), `day` or `night` |
 | `room_type` | string | `default` | The room of the header, as on the other cards |

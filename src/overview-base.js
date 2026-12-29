@@ -62,6 +62,33 @@ export const ovShort = (name, area) => {
 };
 const ovInDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
 
+// `fold`: the card folds on its header, which stays with its buttons. `true` folded, `false` unfolded, `auto` unfolded when
+// something in it is `awake` as it is first drawn; then as it was left. Nothing to fold with a single device.
+export const ovFoldTaps = (card) =>
+  card.addEventListener?.(
+    "click",
+    (ev) => {
+      const button = ev.composedPath?.()[0]?.closest?.(".ovfold");
+      if (!button || button.getRootNode() !== card.shadowRoot) return;
+      ev.stopPropagation();
+      card._folded = !card._folded;
+      card.toggleAttribute("folded", card._folded);
+      button.setAttribute("aria-expanded", String(!card._folded));
+    },
+    true,
+  );
+// The arrows of the mini cards (mdi:arrow-expand, mdi:arrow-collapse), and the chevron a page can ask for instead.
+const OV_FOLD_OUT = "M10,21V19H6.41L10.91,14.5L9.5,13.09L5,17.59V14H3V21H10M14.5,10.91L19,6.41V10H21V3H14V5H17.59L13.09,9.5L14.5,10.91Z";
+const OV_FOLD_IN = "M19.5,3.09L15,7.59V4H13V11H20V9H16.41L20.91,4.5L19.5,3.09M4,13V15H7.59L3.09,19.5L4.5,20.91L9,16.41V20H11V13H4Z";
+// `label`: the title, escaped.
+export const ovFold = (card, many, awake, label) => {
+  const { fold } = card._config;
+  const folds = many && fold != null;
+  if (folds) card._folded ??= fold === "auto" ? !awake : fold !== false;
+  card.toggleAttribute?.("folded", !!folds && card._folded);
+  return folds ? `<button class="ovfold" data-k="fold" aria-expanded="${!card._folded}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="out" d="${OV_FOLD_OUT}"/><path class="in" d="${OV_FOLD_IN}"/></svg><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>` : "";
+};
+
 export class OvCard extends HTMLElement {
   // A page that builds this card for a room can pass its devices in `entities`.
   static get takesEntities() {
@@ -80,6 +107,7 @@ export class OvCard extends HTMLElement {
 
   constructor() {
     super();
+    ovFoldTaps(this);
     // A press and a release outside of the card fold the open device back; on iOS, a tap on the page sends no click.
     let outside = false;
     this._onDown = (ev) => {
@@ -112,7 +140,7 @@ export class OvCard extends HTMLElement {
   setConfig(config) {
     if (config.entities != null && !Array.isArray(config.entities)) throw new Error("`entities` must be a list");
     this._config = { ...this.constructor.defaults, ...config };
-    this._opened = this._sure = this._sig = this._places = null;
+    this._opened = this._sure = this._sig = this._places = this._folded = null;
     this._update();
   }
 
@@ -234,12 +262,13 @@ export class OvCard extends HTMLElement {
   }
 
   _draw(items, sum) {
+    const chevron = ovFold(this, items.length > 1, this._awake(items), esc(this._title(items)));
     const focused = this._keyboard ? this.shadowRoot.activeElement?.dataset?.k : null;
     const lone = items.length === 1;
     const cols = this._cols();
     const wide = ovWide(items, cols);
     this._card.style.setProperty("--c", lone ? items[0].tone : sum?.tone || "var(--secondary-text-color, #8a9097)");
-    morph(this._top, !items.length ? `${this._head({ title: this._title(items), sum: { icon: "", status: "", sub: "" }, scene: this._scene(items) })}<div class="none">${esc(this._t("ov_none"))}</div>` : lone ? this._single(items[0], sum) : this._head({ title: this._title(items), sum, scene: this._scene(items) }));
+    morph(this._top, !items.length ? `${this._head({ title: this._title(items), sum: { icon: "", status: "", sub: "" }, scene: this._scene(items) })}<div class="none">${esc(this._t("ov_none"))}</div>` : lone ? this._single(items[0], sum) : this._head({ title: this._title(items), sum, scene: this._scene(items), chevron }));
     this._tiles.hidden = lone || !items.length;
     this._grid.style.setProperty("--cols", cols);
     morph(this._tiles, lone ? "" : items.map((x, i) => this._tile(x, i === wide, i)).join(""));
@@ -257,15 +286,20 @@ export class OvCard extends HTMLElement {
     return c.title || (c.area && this._hass.areas?.[c.area]?.name) || this._room(items)?.name || this._t("ov_title");
   }
 
+  // Is something on, open, running or wrong in it? (`fold: auto`)
+  _awake(items) {
+    return items.some((x) => x.rank || x.urgent);
+  }
+
   // The header: on its picture, or plain with `illustration: false`.
-  _head({ title, sum, scene, hit = "", buttons = null }) {
+  _head({ title, sum, scene, hit = "", buttons = null, chevron = "" }) {
     const banner = this._config.illustration !== false;
     const acts = buttons ?? (sum.all || []).map((a) => this._button(a, "", `all-${a.k}`, true)).join("");
     const pill = sum.status ? `<span class="pill" title="${esc(sum.status)}"><i></i><span>${esc(sum.status)}</span></span>` : "";
     const sub = sum.sub ? `<div class="sub">${esc(sum.sub)}</div>` : "";
     const badge = sum.icon ? `<div class="badge">${sum.icon}</div>` : "";
     return `<div class="${banner ? `banner${this._night() ? " night" : ""}` : "plain"}">${banner ? `<div class="ovscene" aria-hidden="true">${scene}</div><div class="ground"></div>` : ""}${hit}
-      <div class="head">${badge}<div class="tt"><div class="trow"><span class="title">${esc(title)}</span>${pill}</div>${sub}</div></div>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
+      <div class="head">${badge}<div class="tt"><div class="trow"><span class="title">${esc(title)}</span>${pill}</div>${sub}</div></div>${acts ? `<div class="acts">${acts}</div>` : ""}${chevron}</div>`;
   }
 
   // A button of a tile, or of the header with its words.
@@ -550,6 +584,29 @@ export const OV_STYLES = `
   .banner .pill { background: color-mix(in srgb, var(--c) 18%, rgba(255,255,255,.78)); color: color-mix(in srgb, var(--c) 45%, #0d2a45); }
   .banner.night .pill { background: color-mix(in srgb, var(--c) 30%, rgba(8,18,38,.55)); color: color-mix(in srgb, var(--c) 35%, #fff); }
   .banner .pill i { display: block; }
+  /* The button that folds the card: the one of the mini cards, in the corner. A page that shows several cards one under
+     the other can have a chevron instead, and the whole header for it, by these properties (--fold-…). */
+  .ovfold { all: unset; box-sizing: border-box; flex: none; order: 9; cursor: pointer; position: var(--fold-position, relative); width: var(--fold-width, 24px); height: var(--fold-height, 24px); margin: var(--fold-margin, -4px -4px -4px 0);
+          align-self: var(--fold-align, flex-start); display: grid; place-items: center; border-radius: 50%; color: var(--secondary-text-color); }
+  .ovfold::after { content: ""; position: absolute; inset: var(--fold-area, -8px); border-radius: var(--fold-radius, 50%); }
+  .ovfold:hover { background: var(--fold-hover, color-mix(in srgb, var(--secondary-text-color) 16%, transparent)); color: var(--primary-text-color); }
+  .ovfold:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+  .ovfold svg { width: 16px; height: 16px; fill: currentColor; display: var(--fold-arrows, block); pointer-events: none; }
+  .ovfold svg.chevron { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: var(--fold-chevron, none); }
+  .ovfold[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  .ovfold[aria-expanded="true"] .out, .ovfold[aria-expanded="false"] .in { display: none; }
+  .plain:has(> .ovfold) { position: relative; }
+  .plain:has(> .ovfold) > .acts { position: relative; z-index: 1; }
+  .banner .ovfold { position: absolute; z-index: 1; inset: var(--fold-corner, 5px 5px auto auto); width: var(--fold-wide, 24px); height: var(--fold-wide, 24px); margin: 0; padding: var(--fold-padding, 0); place-items: var(--fold-place, center);
+          color: #33506b; background: var(--fold-plate, rgba(255,255,255,.55)); box-shadow: var(--fold-plate, inset 0 0 0 1px rgba(255,255,255,.7)); }
+  .banner.night .ovfold { color: #fff; background: var(--fold-plate, rgba(255,255,255,.12)); box-shadow: var(--fold-plate, inset 0 0 0 1px rgba(255,255,255,.2)); }
+  .banner .ovfold:hover { color: #33506b; background: var(--fold-plate, rgba(255,255,255,.75)); }
+  .banner.night .ovfold:hover { color: #fff; background: var(--fold-plate, rgba(255,255,255,.22)); }
+  .banner .ovfold svg.chevron { box-sizing: border-box; width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: rgba(255,255,255,.6); }
+  .banner.night .ovfold svg.chevron { background: rgba(20,26,38,.45); }
+  :host([folded]) .banner:has(.ovfold) { margin-bottom: -12px; }
+  .banner:has(.ovfold) .acts { right: 38px; }
+  :host([folded]) .ovgrid { display: none; }
   .banner .acts { position: absolute; z-index: 2; top: 6px; right: 6px; gap: 6px; }
   .banner .act { position: relative; width: 28px; height: 28px; min-width: 0; min-height: 0; padding: 0; border: 0; justify-content: center; color: #33506b; background: rgba(255,255,255,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); }
   .banner.night .act { color: #fff; background: rgba(20,26,38,.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }

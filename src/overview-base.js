@@ -620,9 +620,8 @@ export const OV_STYLES = `
   /* A phone: the button under the name, which keeps the width. */
   @container ov (max-width: 420px) {
     .tile:not(.wide) .row { flex-wrap: wrap; }
-    .tile:not(.wide) .row .acts { flex: 1 0 100%; }
+    .tile:not(.wide) .row .acts { flex: 1 0 100%; justify-content: flex-end; }
     .tile:not(.wide) .row .txt { flex-basis: 0; }
-    .tile:not(.wide) .row .act { flex: 1; min-height: 36px; }
   }
   @container ov (max-width: 260px) { .ovgrid { grid-template-columns: minmax(0, 1fr); } }
 `;

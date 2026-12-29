@@ -289,3 +289,19 @@ live("the card folds on its header, by itself when nothing is on in it", TAG, { 
   await set(undefined);
   assert.deepEqual(await now(), [false, undefined, true], "nothing to fold unless asked");
 });
+
+live("a list of one keeps the header of the lists with `fold`, and its own without", TAG, { illustration: false }, async (page) => {
+  const read = (fold) => page.evaluate(([tag, more]) => {
+    const { hass, _items } = window.el;
+    const one = document.createElement(tag);
+    one.setConfig({ type: `custom:${tag}`, title: "The list", illustration: false, entities: [_items[0].id], ...more });
+    document.body.append(one);
+    one.hass = hass;
+    const $ = (s) => one.shadowRoot.querySelector(s);
+    const seen = [!!$(".lone"), !!$(".ovfold"), $(".head .title")?.textContent ?? null, one.shadowRoot.querySelectorAll(".tile.wide").length, $(".head .sub")?.textContent === one._items[0].name];
+    one.remove();
+    return seen;
+  }, [TAG, fold == null ? {} : { fold }]);
+  assert.deepEqual(await read(false), [false, true, "The list", 1, true]);
+  assert.deepEqual((await read()).slice(0, 2), [true, false]);
+});

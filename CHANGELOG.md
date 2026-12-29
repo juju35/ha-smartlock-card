@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.1 - 2026-12-29
+
+### Fixes
+- **Overview in a room of House Card** (`fold`): a single device has the same header as several, with its state, its name and the fold button, instead of a header of its own beside the others. Nothing changes without `fold`.
+
 ## 1.15.0 - 2026-12-29
 
 ### Features

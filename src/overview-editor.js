@@ -80,7 +80,7 @@ export const ovDragRow = (ev, done) => {
 
 // `fields(tr)` the form (`tr` translates), `domains` what can be added, `options` the options of the drawing, `choices(card, item)` the
 // drawings ({ option, value, label, art }, the first option's first: a new one of it clears the others).
-export const ovEditor = ({ card, fields, domains, options, choices }) =>
+export const ovEditor = ({ card, fields, domains, options, choices, styles = "" }) =>
   class extends HTMLElement {
     setConfig(config) {
       this._config = config;
@@ -137,7 +137,7 @@ export const ovEditor = ({ card, fields, domains, options, choices }) =>
     _build() {
       const root = this.attachShadow({ mode: "open" });
       const style = document.createElement("style");
-      style.textContent = OV_EDITOR_STYLES;
+      style.textContent = OV_EDITOR_STYLES + styles;
       this._list = document.createElement("div");
       root.append(
         style,
@@ -207,8 +207,8 @@ export const ovEditor = ({ card, fields, domains, options, choices }) =>
       const item = probe._item(conf);
       const set = (o) => conf[o] != null && conf[o] !== "auto";
       const own = options.some(set);
-      const name = esc(known ? item.name : conf.entity);
-      const button = (act, label, body, cls = "", more = "") => `<button class="${cls}" data-act="${act}" title="${esc(label)}" aria-label="${esc(`${label} · ${known ? item.name : conf.entity}`)}"${more}>${body}</button>`;
+      const name = conf.name || (known && item.fullName) || conf.entity;
+      const button = (act, label, body, cls = "", more = "") => `<button class="${cls}" data-act="${act}" title="${esc(label)}" aria-label="${esc(`${label} · ${name}`)}"${more}>${body}</button>`;
       const all = this._pick === conf.entity ? choices(probe, item, (k) => this._t(k)) : null;
       const auto = all && probe._item({ ...conf, ...Object.fromEntries(options.map((o) => [o, undefined])) });
       const grid = all
@@ -217,9 +217,9 @@ export const ovEditor = ({ card, fields, domains, options, choices }) =>
             .join("")}</div>`
         : "";
       return `<div class="row${conf.hidden ? " off" : ""}" data-id="${esc(conf.entity)}"><div class="line">
-        <button class="grip" title="${esc(this._t("ov_move"))}" aria-label="${esc(`${this._t("ov_move")} · ${known ? item.name : conf.entity}`)}">${OV_GRIP}</button>
+        <button class="grip" title="${esc(this._t("ov_move"))}" aria-label="${esc(`${this._t("ov_move")} · ${name}`)}">${OV_GRIP}</button>
         ${button("pick", this._t("ov_picture"), `${item.pic}${own ? '<i class="own"></i>' : ""}`, "art", ` aria-expanded="${!!all}"`)}
-        <span class="txt"><b>${name}</b><small>${esc(conf.hidden ? this._t("ov_hidden") : item.kindName || "")}</small></span>
+        <span class="txt"><b>${esc(name)}</b><small>${esc(conf.hidden ? this._t("ov_hidden") : item.kindName || "")}</small></span>
         ${button("eye", this._t(conf.hidden ? "ov_show_it" : "ov_hide_it"), ovIcon(conf.hidden ? "hidden" : "eye"), "eye", ` aria-pressed="${!conf.hidden}"`)}</div>${grid}</div>`;
     }
 
@@ -244,8 +244,9 @@ export const ovEditor = ({ card, fields, domains, options, choices }) =>
       const html = `<h3>${esc(texts)}</h3><p>${esc(this._t("ov_items_helper"))}</p><div class="rows">${rows.map((r) => this._row(r, probe)).join("")}</div>${
         entities?.length ? `<button class="reset" data-act="reset">${esc(this._t("ov_reset"))}</button>` : ""
       }`;
-      if (html === this._html || this._list.querySelector(".drag")) return;
-      this._html = html;
+      const key = html.replace(/\b[a-z]{2}\d+(?=[a-z]*["')])/g, "");
+      if (key === this._html || this._list.querySelector(".drag")) return;
+      this._html = key;
       morph(this._list, html);
     }
   };
@@ -257,7 +258,7 @@ export const OV_EDITOR_STYLES = `
   button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
   .rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-  .row { border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  .row { color: var(--primary-text-color, #212121); border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
   .row.drag { position: relative; z-index: 2; box-shadow: 0 0 0 1px var(--primary-color), 0 8px 20px rgba(0,0,0,.3); }
   .line { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 4px 4px 0; }
   .grip { flex: none; width: 36px; height: 48px; display: grid; place-items: center; color: var(--secondary-text-color); cursor: grab; touch-action: none; }

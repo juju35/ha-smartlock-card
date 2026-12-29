@@ -7,7 +7,7 @@
 //   static tag, full       its own element, and the full card's
 //   _t(key, vars)          a text in the card's language
 //   _found()               the entities shown when `entities` is not set
-//   _item(conf)            { id, conf, fullName, area, state, label, sub, tone, pic, kindName, on, rank, actions, bar, sig }
+//   _item(conf)            { id, conf, fullName, area, state, label, sub, tone, pic, kindName, on, rank, actions, bar, sig } — `picKey` when the picture is not the same text each time
 //   _summary(items)        { icon, status, tone, sub, all } of the header
 //   _scene(items)          the picture of the header, an <svg>
 //   _act(item, action)     what a button of a tile does; _all(action) one of the header; _level(item, 0…1) the bar
@@ -34,7 +34,8 @@ export const OV_ICON = {
   eye: '<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.500"/>',
   hidden: '<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.500"/><path d="M4 4l16 16"/>',
 };
-export const ovIcon = (name) => ovSvg(OV_ICON[name]);
+// By its name, or drawn already.
+export const ovIcon = (name) => (name.startsWith("<") ? name : ovSvg(OV_ICON[name]));
 const OV_HOLD_MS = 500;
 const OV_MOVE_PX = 8;
 // A second tap confirms, within this time.
@@ -188,7 +189,7 @@ export class OvCard extends HTMLElement {
     if (this._opened && !items.some((x) => x.id === this._opened)) this._opened = null;
     // Drawn again only when something shown has changed.
     const sum = items.length ? this._summary(items) : null;
-    const sig = JSON.stringify([items.map((x) => [x.id, x.name, x.area?.name, x.state, x.label, x.sub, x.tone, x.pic, x.actions, x.bar, x.sig]), sum, this._opened, this._sure, this._night(), this._dark(), this._t("ov_close")]);
+    const sig = JSON.stringify([items.map((x) => [x.id, x.name, x.area?.name, x.state, x.label, x.sub, x.tone, x.picKey ?? x.pic, x.actions, x.bar, x.sig]), sum, this._opened, this._sure, this._night(), this._dark(), this._t("ov_close")]);
     if (sig !== this._sig) {
       this._sig = sig;
       this._draw(items, sum);
@@ -236,7 +237,7 @@ export class OvCard extends HTMLElement {
     const pill = sum.status ? `<span class="pill" title="${esc(sum.status)}"><i></i><span>${esc(sum.status)}</span></span>` : "";
     const sub = sum.sub ? `<div class="sub">${esc(sum.sub)}</div>` : "";
     const badge = sum.icon ? `<div class="badge">${sum.icon}</div>` : "";
-    return `<div class="${banner ? `banner${this._night() ? " night" : ""}` : "plain"}">${banner ? `<div class="scene" aria-hidden="true">${scene}</div><div class="ground"></div>` : ""}${hit}
+    return `<div class="${banner ? `banner${this._night() ? " night" : ""}` : "plain"}">${banner ? `<div class="ovscene" aria-hidden="true">${scene}</div><div class="ground"></div>` : ""}${hit}
       <div class="head">${badge}<div class="tt"><div class="trow"><span class="title">${esc(title)}</span>${pill}</div>${sub}</div></div>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
   }
 
@@ -300,12 +301,12 @@ export class OvCard extends HTMLElement {
       if (!customElements.get(tag)) return;
       const { hidden, ...conf } = item.conf;
       const panel = document.createElement("div");
-      panel.className = "panel";
+      panel.className = "ovpanel";
       panel._ovKey = key;
       const card = document.createElement(tag);
       card.setConfig({ type: `custom:${tag}`, ...(this._config.language ? { language: this._config.language } : {}), ...this._full({ ...item, conf }), illustration: false });
       const close = document.createElement("button");
-      close.className = "close";
+      close.className = "ovclose";
       close.dataset.k = "close";
       close.innerHTML = ovIcon("close");
       panel.append(card, close);
@@ -359,7 +360,7 @@ export class OvCard extends HTMLElement {
     root.addEventListener("pointerdown", (ev) => {
       this._keyboard = false;
       held = false;
-      if (ev.button || ev.target.closest(".panel")) return;
+      if (ev.button || ev.target.closest(".ovpanel")) return;
       this._busy = true;
       window.addEventListener("pointerup", free, { once: true });
       window.addEventListener("pointercancel", free, { once: true });
@@ -495,7 +496,7 @@ export const OV_STYLES = `
   /* The illustrated header: 90 px, the text on the wall, the picture at the right, a 10 px ground strip. */
   .banner { height: 90px; margin: -12px -12px 0; overflow: hidden; --sw: 164px; --bt: #17202c; --bs: #3f4b5b; background: #f3ece2; }
   .banner.night { --bt: #f2f5fa; --bs: #c3ccda; background: #272320; }
-  .banner .scene { position: absolute; inset: 0; }
+  .banner .ovscene { position: absolute; inset: 0; }
   .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; }
   .banner .head { position: relative; height: 80px; margin-bottom: 10px; padding: 0 calc(var(--sw) + 4px) 0 14px; box-sizing: border-box; pointer-events: none; }
   .banner .title { color: var(--bt); }
@@ -555,11 +556,11 @@ export const OV_STYLES = `
   .bar i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 4px; background: var(--t); }
   .bar i:not(.live):not(:only-child) { opacity: .6; }
   /* The open device, under the header. */
-  .panel { position: relative; margin-top: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 60%, transparent);
+  .ovpanel { position: relative; margin-top: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 60%, transparent);
            --ha-card-background: transparent; --ha-card-box-shadow: none; --ha-card-border-width: 0; --ov-close: 36px; }
-  .close { position: absolute; z-index: 2; top: 6px; right: 6px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--secondary-text-color); }
-  .close svg { width: 20px; height: 20px; }
-  .close:hover { color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color, #212121) 8%, transparent); }
+  .ovclose { position: absolute; z-index: 2; top: 6px; right: 6px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--secondary-text-color); }
+  .ovclose svg { width: 20px; height: 20px; }
+  .ovclose:hover { color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color, #212121) 8%, transparent); }
   /* A single device is the card: unfolded, it stays the header of its full card, which does without its own. */
   .lone { position: relative; display: flex; flex-direction: column; gap: 10px; }
   .lone .row { gap: 12px; }
@@ -567,8 +568,8 @@ export const OV_STYLES = `
   .lone > .banner:last-child { margin-bottom: -12px; }
   .lone .pic { width: 60px; height: 60px; }
   .lone > .banner + .acts, .lone > .banner + .bar { margin-top: 2px; }
-  .top:has(.lone) + .panel { box-shadow: none; margin-top: 12px; --ov-head: none; --ov-close: 0px; }
-  .top:has(.lone) + .panel > .close { display: none; }
+  .top:has(.lone) + .ovpanel { box-shadow: none; margin-top: 12px; --ov-head: none; --ov-close: 0px; }
+  .top:has(.lone) + .ovpanel > .ovclose { display: none; }
   .lone:has(> .hit[aria-expanded="true"]) > .bar, .lone:has(.banner > .hit[aria-expanded="true"]) > :not(.banner) { display: none; }
   /* A phone: the button under the name, which keeps the width. */
   @container ov (max-width: 420px) {

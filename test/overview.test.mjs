@@ -94,30 +94,30 @@ live("its buttons act without unfolding anything", TAG, { illustration: false },
   await page.locator(".plain .act").click();
   assert.deepEqual(await calls(page), [["lock", "lock", { entity_id: "lock.garage" }]]);
   await button("lock.vault").click();
-  assert.equal(await page.locator(".panel").count(), 1);
+  assert.equal(await page.locator(".ovpanel").count(), 1);
   assert.deepEqual(await calls(page), []);
-  await page.locator(".close").click();
-  assert.equal(await page.locator(".panel").count(), 0);
+  await page.locator(".ovclose").click();
+  assert.equal(await page.locator(".ovpanel").count(), 0);
 });
 
 live("a tap unfolds the full card, kept through the updates; the cross, Escape or a click elsewhere folds it back", TAG, {}, async (page) => {
   const hit = page.locator(".tile .hit").nth(1);
   await hit.click();
   const kept = await page.evaluate(() => {
-    const card = window.el.shadowRoot.querySelector(".panel > *");
+    const card = window.el.shadowRoot.querySelector(".ovpanel > *");
     window.el.hass = { ...window.el.hass };
-    return card === window.el.shadowRoot.querySelector(".panel > *") && card.localName;
+    return card === window.el.shadowRoot.querySelector(".ovpanel > *") && card.localName;
   });
   assert.equal(kept, "smartlock-card");
-  await page.locator(".close").click();
-  assert.equal(await page.locator(".panel").count(), 0);
+  await page.locator(".ovclose").click();
+  assert.equal(await page.locator(".ovpanel").count(), 0);
   await hit.press("Enter");
-  assert.equal(await page.locator(".panel").count(), 1);
+  assert.equal(await page.locator(".ovpanel").count(), 1);
   await page.keyboard.press("Escape");
-  assert.equal(await page.locator(".panel").count(), 0);
+  assert.equal(await page.locator(".ovpanel").count(), 0);
   await hit.click();
   await page.mouse.click(900, 1500);
-  assert.equal(await page.locator(".panel").count(), 0);
+  assert.equal(await page.locator(".ovpanel").count(), 0);
 });
 
 live("nothing is drawn again when nothing shown has changed", TAG, {}, async (page) => {
@@ -138,7 +138,7 @@ live("a single device is the card itself, unfolded under its own header", TAG, {
   assert.equal(await page.locator(".tile").count(), 0);
   assert.equal(await page.locator(".title").first().innerText(), "Front door");
   await page.locator(".hit").click({ position: { x: 20, y: 20 } });
-  assert.equal(await page.locator(".panel").count(), 1);
+  assert.equal(await page.locator(".ovpanel").count(), 1);
 });
 
 live("none: says so", TAG, { area: "nowhere" }, async (page) => {

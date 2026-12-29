@@ -51,7 +51,7 @@ The cards work with **any lock entity**, whatever the integration: Nuki, Tedee, 
 
 `custom:smartlock-overview-card` — The locks of `entities`, else of `area`, else of the whole home, one illustrated tile each.
 
-- **On a tile**: the lock drawn in its state, with its door open or its battery low; its button locks it at once, and unlocks it on a second tap (the actions of `confirm`; a lock that asks for a code unfolds its card); a tap on the rest unfolds the **full card** under the header, folded back by its cross, Escape, a second tap or a click elsewhere; a long press opens the device's dialog
+- **On a tile**: the lock drawn in its state, with its door open or its battery low; its button locks it at once, and unlocks it on a second tap (the actions of `confirm`; a lock that asks for a code unfolds its card); a tap on the rest unfolds the **full card** under its row, folded back by its cross, Escape, a second tap or a click elsewhere; a long press opens the device's dialog
 - **Illustrated header**, like the other cards': the door of the lock that needs a look first, how many are not locked, and **Lock all**, which leaves a lock whose door is open alone; `illustration: false` for the plain header
 - **In order**: what is not locked first, or the order of `entities` when it is given
 - **A single device** gets a header of its own, with its buttons, rather than a list of one
@@ -226,7 +226,7 @@ entities:
 | `entities` | list | the ones found | The devices shown, in this order. An item is an entity id, or an object with `entity` and its options, which its unfolded card then has too: `name`, `hidden: true` (kept in the list, not shown), `image`, `finish`, `door_entity`, `battery_entity`, `confirm`, `code`… |
 | `exclude` | list | | Devices left out of the ones found (YAML only) |
 | `title` | string | the room's name | Card title |
-| `sort` | string | `state`, or `config` with `entities` | `state` (what is not locked first), `config` (the order of the list) or `name` |
+| `sort` | string | `state`, or `config` with `entities` | `state` (what is not locked first), `config` (the order of the list) or `name`. The tiles keep their places for a minute after they moved or the card was touched, and while one is unfolded: never under a finger about to tap again. |
 | `columns` | number | `2` | Tiles in a row, 1 to 4; one on a very narrow card |
 | `illustration` | boolean | `true` | The illustrated header (`false`: the plain header) |
 | `illustration_theme` | string | `auto` | `auto` (night with a dark theme), `day` or `night` |

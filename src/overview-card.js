@@ -102,13 +102,16 @@ export class SmartLockOverviewCard extends OvCard {
 
   _summary(items) {
     const loose = items.filter((x) => !x.na && x.lock.state !== "locked");
+    // A lock that says nothing is not a locked one.
+    const lost = items.filter((x) => x.na);
+    const mute = lost.length ? `${lost[0].label} · ${lost.length}` : "";
     const jammed = items.find((x) => x.lock.state === "jammed");
-    const status = jammed ? jammed.label : loose.length ? this._t("ov_unlocked", { n: loose.length }) : items.every((x) => x.na) ? items[0].label : this._t("ov_all_locked");
+    const status = jammed ? jammed.label : loose.length ? this._t("ov_unlocked", { n: loose.length }) : lost.length === items.length ? items[0].label : mute || this._t("ov_all_locked");
     return {
       icon: ovIcon(loose.length ? "unlock" : "lock"),
       status,
-      tone: jammed ? STATE_COLORS.crit : loose.length ? STATE_COLORS.warn : items.every((x) => x.na) ? STATE_COLORS.idle : STATE_COLORS.ok,
-      sub: this._t("ov_count", { n: items.length }),
+      tone: jammed ? STATE_COLORS.crit : loose.length ? STATE_COLORS.warn : lost.length === items.length ? STATE_COLORS.idle : lost.length ? STATE_COLORS.warn : STATE_COLORS.ok,
+      sub: [this._t("ov_count", { n: items.length }), loose.length ? mute : ""].filter(Boolean).join(" · "),
       all: this._open(items).length ? [{ k: "lock", icon: "lock", label: this._t("ov_lock_all") }] : [],
     };
   }

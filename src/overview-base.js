@@ -2,7 +2,7 @@
 // Overview: one tile a device
 // ---------------------------------------------------------------------------
 // What the overviews of the ha-* cards have in common: an illustrated header, a tile for each device, one of them
-// unfolded into its full card under the header, and nothing but that device when there is only one. The subclass says
+// unfolded into its full card under its row, and nothing but that device when there is only one. The subclass says
 // what a device is:
 //   static tag, full       its own element, and the full card's
 //   _t(key, vars)          a text in the card's language
@@ -40,13 +40,17 @@ const OV_HOLD_MS = 500;
 const OV_MOVE_PX = 8;
 // A second tap confirms, within this time.
 const OV_SURE_MS = 5000;
+// But not the second click of a double click.
+const OV_GUARD_MS = 400;
+// The tiles keep their places this long after they moved or the card was touched: never under a finger about to tap again.
+const OV_STEADY_MS = 60000;
 
 // An item of `entities`: an ID, or an object with its own options.
 export const ovEntry = (e) => (typeof e === "string" ? { entity: e } : e && typeof e === "object" && e.entity ? e : null);
 // Which tile takes the whole row, so that an odd number on two columns leaves no gap: the first one that is active, else the last.
 export const ovWide = (items, cols) => {
   if (cols !== 2 || items.length % 2 === 0) return -1;
-  const active = items.findIndex((x) => x.rank);
+  const active = items.findIndex((x) => x.lead);
   return active < 0 ? items.length - 1 : active;
 };
 // The name on a tile, without the room's in front of it: the header says it.
@@ -80,7 +84,7 @@ export class OvCard extends HTMLElement {
       outside = !ev.composedPath().includes(this);
     };
     this._onUp = (ev) => {
-      if (outside && this._opened && !ovInDialog(ev)) this._unfold(null);
+      if (outside && this._opened && !ovInDialog(ev) && this._panelSeen()) this._unfold(null);
       outside = false;
     };
   }
@@ -96,7 +100,7 @@ export class OvCard extends HTMLElement {
     document.removeEventListener("pointerdown", this._onDown, true);
     document.removeEventListener("pointerup", this._onUp, true);
     clearTimeout(this._sureTimer);
-    this._opened = this._sure = this._sig = null;
+    this._opened = this._sure = this._sig = this._places = null;
     this._busy = false;
     this._panel?.remove();
     this._panel = null;
@@ -105,7 +109,7 @@ export class OvCard extends HTMLElement {
   setConfig(config) {
     if (config.entities != null && !Array.isArray(config.entities)) throw new Error("`entities` must be a list");
     this._config = { ...this.constructor.defaults, ...config };
-    this._opened = this._sure = this._sig = null;
+    this._opened = this._sure = this._sig = this._places = null;
     this._update();
   }
 
@@ -181,15 +185,30 @@ export class OvCard extends HTMLElement {
     return by ? items.sort(by) : items;
   }
 
+  // The items in the places they had (their order, and which ones take a whole row) for a while after a move or a touch, and
+  // as long as one is unfolded. Then, or when a device comes or goes, the ones worked out from their states.
+  _steady(items) {
+    const now = Date.now();
+    const old = this._places;
+    const by = new Map(items.map((x) => [x.id, x]));
+    if (old && old.length === items.length && old.every((p) => by.has(p.id)) && (this._opened || now - this._settled < OV_STEADY_MS)) {
+      return old.map(({ id, whole, lead }) => Object.assign(by.get(id), { whole, lead }));
+    }
+    const places = items.map((x) => ({ id: x.id, whole: (x.whole = !!x.whole), lead: (x.lead = !!x.rank) }));
+    if (old && JSON.stringify(places) !== JSON.stringify(old)) this._settled = now;
+    this._places = places;
+    return items;
+  }
+
   // ── Drawing ──
   _update() {
     if (!this._config || !this._hass) return;
     if (!this.shadowRoot) this._build();
-    const items = (this._items = this._collect());
+    const items = (this._items = this._steady(this._collect()));
     if (this._opened && !items.some((x) => x.id === this._opened)) this._opened = null;
     // Drawn again only when something shown has changed.
     const sum = items.length ? this._summary(items) : null;
-    const sig = JSON.stringify([items.map((x) => [x.id, x.name, x.area?.name, x.state, x.label, x.sub, x.tone, x.picKey ?? x.pic, x.actions, x.bar, x.sig]), sum, this._opened, this._sure, this._night(), this._dark(), this._t("ov_close")]);
+    const sig = JSON.stringify([items.map((x) => [x.id, x.name, x.area?.name, x.state, x.label, x.sub, x.tone, x.whole, x.lead, x.picKey ?? x.pic, x.actions, x.bar, x.sig]), sum, this._opened, this._sure, this._night(), this._dark(), this._t("ov_close")]);
     if (sig !== this._sig) {
       this._sig = sig;
       this._draw(items, sum);
@@ -199,9 +218,10 @@ export class OvCard extends HTMLElement {
 
   _build() {
     const root = this.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>${OV_STYLES}${this.constructor.styles || ""}</style><ha-card><div class="top"></div><div class="tiles"></div></ha-card>`;
+    root.innerHTML = `<style>${OV_STYLES}${this.constructor.styles || ""}</style><ha-card><div class="top"></div><div class="ovgrid"><div class="tiles"></div></div></ha-card>`;
     this._card = root.querySelector("ha-card");
     this._top = root.querySelector(".top");
+    this._grid = root.querySelector(".ovgrid");
     this._tiles = root.querySelector(".tiles");
     this._listen(root);
   }
@@ -214,8 +234,8 @@ export class OvCard extends HTMLElement {
     this._card.style.setProperty("--c", lone ? items[0].tone : sum?.tone || "var(--secondary-text-color, #8a9097)");
     morph(this._top, !items.length ? `${this._head({ title: this._title(items), sum: { icon: "", status: "", sub: "" }, scene: this._scene(items) })}<div class="none">${esc(this._t("ov_none"))}</div>` : lone ? this._single(items[0], sum) : this._head({ title: this._title(items), sum, scene: this._scene(items) }));
     this._tiles.hidden = lone || !items.length;
-    this._tiles.style.setProperty("--cols", cols);
-    morph(this._tiles, lone ? "" : items.map((x, i) => this._tile(x, i === wide)).join(""));
+    this._grid.style.setProperty("--cols", cols);
+    morph(this._tiles, lone ? "" : items.map((x, i) => this._tile(x, i === wide, i)).join(""));
     if (focused) this.shadowRoot.querySelector(`[data-k="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
 
@@ -252,13 +272,13 @@ export class OvCard extends HTMLElement {
     return (x.actions || []).map((a) => (a.text ? `<span class="aim">${esc(a.text)}</span>` : this._button(a, x.name, `a-${a.k}-${x.id}`))).join("");
   }
 
-  _tile(x, wide) {
+  _tile(x, wide, place) {
     const label = esc(`${x.name} · ${x.state}`);
     const open = this._opened === x.id;
     const acts = this._actions(x);
     // More than one button goes on a row of its own, unless the tile has the whole width.
     const under = acts && !wide && x.actions.length > 1;
-    return `<div class="tile${x.on ? " on" : ""}${x.na ? " na" : ""}${open ? " sel" : ""}${wide ? " wide" : ""}" data-id="${esc(x.id)}" style="--t:${esc(x.tone)}">
+    return `<div class="tile${x.on ? " on" : ""}${x.na ? " na" : ""}${open ? " sel" : ""}${wide ? " wide" : ""}" data-id="${esc(x.id)}" style="--t:${esc(x.tone)};order:${place}">
       <button class="hit" data-k="o-${esc(x.id)}" aria-expanded="${open}" aria-label="${label}" title="${label}"></button>
       <div class="row"><span class="pic">${x.pic}</span><span class="txt"><b>${esc(x.name)}</b><small>${esc(x.state)}</small></span>${acts && !under ? `<span class="acts">${acts}</span>` : ""}</div>${under ? `<div class="acts under">${acts}</div>` : ""}${this._bar(x)}</div>`;
   }
@@ -288,7 +308,8 @@ export class OvCard extends HTMLElement {
     return wrap(`${hit}<div class="row"><span class="pic">${x.pic}</span><span class="txt"><span class="trow"><span class="title">${esc(x.name)}</span><span class="pill"><i></i><span>${esc(x.label)}</span></span></span>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${acts ? `<span class="acts">${acts}</span>` : ""}</div>`);
   }
 
-  // The full card of the open device, made once and kept while it stays open.
+  // The full card of the open device, made once and kept while it stays open: right after its tile in the order of the grid,
+  // which fills the rest of the tile's row with the next ones.
   _fillPanel(item) {
     const key = item && JSON.stringify(item.conf);
     if (this._panel && this._panel._ovKey !== key) {
@@ -312,11 +333,13 @@ export class OvCard extends HTMLElement {
       panel.append(card, close);
       panel._ovCard = card;
       this._panel = panel;
-      this._card.insertBefore(panel, this._tiles);
+      this._grid.append(panel);
     }
     this._panel.lastChild.title = this._t("ov_close");
     this._panel.lastChild.setAttribute("aria-label", this._t("ov_close"));
     this._panel.style.setProperty("--t", item.tone);
+    const place = this._tiles.querySelector(`[data-id="${CSS.escape(item.id)}"]`)?.style.order ?? "";
+    if (this._panel.style.order !== place) this._panel.style.order = place;
     this._panel._ovCard.hass = this._hass;
   }
 
@@ -324,12 +347,18 @@ export class OvCard extends HTMLElement {
     return this.constructor.full;
   }
 
-  // Opens a device, or folds it back; the keyboard goes back to its tile.
+  // A click elsewhere leaves a panel scrolled out above alone: folded, it would move what is on screen.
+  _panelSeen() {
+    return !this._panel || this._panel.getBoundingClientRect().bottom > 0;
+  }
+
+  // Opens a device, or folds it back; the keyboard goes back to its tile. The page only goes down, for a panel under its end.
   _unfold(id) {
     const from = this._opened;
     this._opened = id;
     this._update();
-    if (id) this._panel?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    // Once drawn: <ha-card> has no height before.
+    if (id) requestAnimationFrame(() => this._panel?.getBoundingClientRect().bottom > window.innerHeight && this._panel.scrollIntoView({ block: "nearest", behavior: "smooth" }));
     else if (from && this._keyboard) this.shadowRoot.querySelector(`[data-k="o-${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
   }
 
@@ -357,6 +386,10 @@ export class OvCard extends HTMLElement {
       // What came meanwhile, after the click of this release.
       setTimeout(() => this.isConnected && this._update(), 0);
     };
+    const touched = () => {
+      this._settled = Date.now();
+    };
+    for (const type of ["pointerdown", "pointermove", "keydown"]) root.addEventListener(type, touched, { capture: true, passive: true });
     root.addEventListener("pointerdown", (ev) => {
       this._keyboard = false;
       held = false;
@@ -401,6 +434,8 @@ export class OvCard extends HTMLElement {
         ev.stopPropagation();
         return this._unfold(null);
       }
+      // Enter held down is one press, never the second one that confirms.
+      if (ev.repeat && ev.key === "Enter" && ev.target.closest?.("[data-act]")) return ev.preventDefault();
       const bar = ev.target.closest?.(".bar[role]");
       const step = { ArrowLeft: -0.1, ArrowDown: -0.1, ArrowRight: 0.1, ArrowUp: 0.1 }[ev.key];
       if (!bar || !step) return;
@@ -421,9 +456,11 @@ export class OvCard extends HTMLElement {
     const list = all ? this._summary(this._items).all : x?.actions;
     const action = list?.find((a) => a.k === el.dataset.act);
     if (!action) return;
+    if (action.sure && this._sure === key && Date.now() - this._sureAt < OV_GUARD_MS) return;
     clearTimeout(this._sureTimer);
     if (action.sure && this._sure !== key) {
       this._sure = key;
+      this._sureAt = Date.now();
       this._sureTimer = setTimeout(() => {
         this._sure = null;
         this._update();
@@ -516,7 +553,9 @@ export const OV_STYLES = `
   @container ov (max-width: 319px) { .banner { --sw: 104px; } }
   @container ov (max-width: 260px) { .banner { --sw: 64px; } .badge { display: none; } }
   /* Tiles. */
-  .tiles { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-flow: dense; gap: 8px; margin-top: 12px; }
+  .ovgrid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-flow: dense; gap: 8px; margin-top: 12px; }
+  .ovgrid:not(:has(.tile, .ovpanel)) { display: none; }
+  .tiles { display: contents; }
   .tiles[hidden] { display: none; }
   .tile { position: relative; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-radius: 10px;
           background: var(--secondary-background-color, rgba(127,127,127,.08)); }
@@ -555,8 +594,8 @@ export const OV_STYLES = `
   .bar[role]::after { content: ""; position: absolute; inset: -8px 0; }
   .bar i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 4px; background: var(--t); }
   .bar i:not(.live):not(:only-child) { opacity: .6; }
-  /* The open device, under the header. */
-  .ovpanel { position: relative; margin-top: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 60%, transparent);
+  /* The open device, under its row; the margin shows its tile above it when the page scrolls to it. */
+  .ovpanel { grid-column: 1 / -1; min-width: 0; scroll-margin: 150px 0 12px; position: relative; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 60%, transparent);
            --ha-card-background: transparent; --ha-card-box-shadow: none; --ha-card-border-width: 0; --ov-close: 36px; }
   .ovclose { position: absolute; z-index: 2; top: 6px; right: 6px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--secondary-text-color); }
   .ovclose svg { width: 20px; height: 20px; }
@@ -568,8 +607,8 @@ export const OV_STYLES = `
   .lone > .banner:last-child { margin-bottom: -12px; }
   .lone .pic { width: 60px; height: 60px; }
   .lone > .banner + .acts, .lone > .banner + .bar { margin-top: 2px; }
-  .top:has(.lone) + .ovpanel { box-shadow: none; margin-top: 12px; --ov-head: none; --ov-close: 0px; }
-  .top:has(.lone) + .ovpanel > .ovclose { display: none; }
+  .top:has(.lone) ~ .ovgrid > .ovpanel { box-shadow: none; --ov-head: none; --ov-close: 0px; }
+  .top:has(.lone) ~ .ovgrid > .ovpanel > .ovclose { display: none; }
   .lone:has(> .hit[aria-expanded="true"]) > .bar, .lone:has(.banner > .hit[aria-expanded="true"]) > :not(.banner) { display: none; }
   /* A phone: the button under the name, which keeps the width. */
   @container ov (max-width: 420px) {
@@ -578,5 +617,5 @@ export const OV_STYLES = `
     .tile:not(.wide) .row .txt { flex-basis: 0; }
     .tile:not(.wide) .row .act { flex: 1; min-height: 36px; }
   }
-  @container ov (max-width: 260px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+  @container ov (max-width: 260px) { .ovgrid { grid-template-columns: minmax(0, 1fr); } }
 `;

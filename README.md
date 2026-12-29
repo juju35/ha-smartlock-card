@@ -47,6 +47,26 @@ The cards work with **any lock entity**, whatever the integration: Nuki, Tedee, 
 - Light and dark mode, English, French, German, Spanish, Serbian (Cyrillic and Latin), Italian, Dutch, European Portuguese, Polish, Romanian, Danish, Swedish, Bulgarian, Russian, Ukrainian, Hungarian, Slovak, Czech, Slovenian, Latvian and Greek
 - Single file, no external dependency
 
+### Smart Lock Overview
+
+`custom:smartlock-overview-card` — The locks of `entities`, else of `area`, else of the whole home, one illustrated tile each.
+
+- **On a tile**: the lock drawn in its state, with its door open or its battery low; its button locks it at once, and unlocks it on a second tap (the actions of `confirm`; a lock that asks for a code unfolds its card); a tap on the rest unfolds the **full card** under the header, folded back by its cross, Escape, a second tap or a click elsewhere; a long press opens the device's dialog
+- **Illustrated header**, like the other cards': the door of the lock that needs a look first, how many are not locked, and **Lock all**, which leaves a lock whose door is open alone; `illustration: false` for the plain header
+- **In order**: what is not locked first, or the order of `entities` when it is given
+- **A single device** gets a header of its own, with its buttons, rather than a list of one
+- **Its visual editor** lists the devices: drag them in the order you want (or move them with ↑ and ↓), tap a picture to choose another one, hide one with its eye
+
+| Overview | Unfolded |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/overview-tiles.png" alt="The overview" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/overview-open.png" alt="A device unfolded" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/overview-tiles-dark.png" alt="The overview, dark theme" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/overview-open-dark.png" alt="A device unfolded, dark theme" width="400"> |
+
+| `illustration: false` | A single device |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/overview-plain.png" alt="The overview without its picture" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/overview-single.png" alt="A single device" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/overview-plain-dark.png" alt="The overview without its picture, dark theme" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smartlock-card/main/screenshots/overview-single-dark.png" alt="A single device, dark theme" width="400"> |
+
 ## Supported integrations
 
 The cards work with **every lock integration** (the standard `lock` entity): Nuki, Tedee, Yale, August, Schlage, SwitchBot, Aqara, Ultraloq, LOQED, igloohome, Sesame, UniFi Access, Matter, Z-Wave, Zigbee (ZHA, Zigbee2MQTT), HomeKit, template locks…
@@ -181,6 +201,37 @@ language: fr
 | `show_activity` | both | `true` | Last events of the lock in the logbook |
 | `collapsed` | both | `[settings, activity]` | Sections folded by default, among `details`, `settings` and `activity` (`[]` to unfold everything). Click a section title to fold or unfold it |
 | `language` | both | Auto | Force language: `en`, `fr`, `de`, `es`, `sr` (Serbian Cyrillic), `sr-Latn` (Serbian Latin), `it`, `nl`, `pt` (European Portuguese, also used for Brazilian Portuguese), `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings) |
+
+### Smart Lock Overview options
+
+```yaml
+type: custom:smartlock-overview-card
+area: hall
+
+# The locks of a list, in its order
+type: custom:smartlock-overview-card
+title: Doors
+entities:
+  - lock.front_door
+  - entity: lock.garage
+    name: Garage
+    image: keypad
+    finish: black
+    door_entity: binary_sensor.garage_door
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `area` | string | the whole home | The room whose devices are shown |
+| `entities` | list | the ones found | The devices shown, in this order. An item is an entity id, or an object with `entity` and its options, which its unfolded card then has too: `name`, `hidden: true` (kept in the list, not shown), `image`, `finish`, `door_entity`, `battery_entity`, `confirm`, `code`… |
+| `exclude` | list | | Devices left out of the ones found (YAML only) |
+| `title` | string | the room's name | Card title |
+| `sort` | string | `state`, or `config` with `entities` | `state` (what is not locked first), `config` (the order of the list) or `name` |
+| `columns` | number | `2` | Tiles in a row, 1 to 4; one on a very narrow card |
+| `illustration` | boolean | `true` | The illustrated header (`false`: the plain header) |
+| `illustration_theme` | string | `auto` | `auto` (night with a dark theme), `day` or `night` |
+| `room_type` | string | `default` | The room of the header, as on the other cards |
+| `language` | string | Home Assistant's | The card's language |
 
 ## Screenshots
 

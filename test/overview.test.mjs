@@ -1,0 +1,159 @@
+// The overview in a real page: which devices and in which order, its header, its buttons, the unfolded card, no redraw
+// for nothing, a single device, and the editor. Needs Chromium (`npx playwright install chromium`).
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { source } from "./source.mjs";
+
+let browser = null;
+try {
+  const { chromium } = await import("playwright");
+  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+} catch {}
+after(() => browser?.close());
+
+const TAG = "smartlock-overview-card";
+const state = (id, value, name, attributes = {}, min = 60) => {
+  const at = new Date(Date.now() - min * 60000).toISOString();
+  return [id, { entity_id: id, state: value, attributes: { friendly_name: name, ...attributes }, last_changed: at, last_updated: at }];
+};
+const STATES = [
+  state("lock.front", "locked", "Front door"),
+  state("lock.garage", "unlocked", "Garage door"),
+  state("lock.shed", "unlocked", "Shed"),
+  state("binary_sensor.shed_door", "on", "Shed Door", { device_class: "door" }),
+  state("lock.vault", "locked", "Vault", { code_format: "^\\d+$" }),
+];
+const ENTITIES = { "lock.front": ["hall"], "lock.garage": ["living"], "lock.shed": ["living", "shed"], "binary_sensor.shed_door": ["living", "shed"], "lock.vault": ["living"] };
+const home = () => ({
+  states: Object.fromEntries(STATES),
+  entities: Object.fromEntries(Object.entries(ENTITIES).map(([id, [area, device]]) => [id, { entity_id: id, area_id: area, device_id: device ?? id, platform: "test" }])),
+  devices: {},
+  areas: { living: { area_id: "living", name: "Living room" }, hall: { area_id: "hall", name: "Hall" } },
+  language: "en",
+  locale: { language: "en" },
+  themes: { darkMode: false },
+  config: { unit_system: { temperature: "°C" } },
+});
+
+const live = (name, tag, config, run) =>
+  test(name, { skip: !browser && "no Chromium" }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 1600 } });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setContent('<div id="root" style="width: 440px"></div>');
+    await page.evaluate(() => customElements.define("ha-card", class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open" }).innerHTML = "<style>:host { display: block }</style><slot></slot>";
+      }
+    }));
+    await page.addScriptTag({ content: source });
+    await page.evaluate(([t, c, hass]) => {
+      Object.assign(window, { calls: [], sent: [] });
+      Object.assign(hass, { callService: async (...a) => void window.calls.push(a), callWS: async () => ({}), callApi: async () => [] });
+      const el = document.createElement(t);
+      window.el = el;
+      el.addEventListener("config-changed", (ev) => window.sent.push(ev.detail.config));
+      el.setConfig({ type: `custom:${t}`, ...c });
+      document.querySelector("#root").append(el);
+      el.hass = hass;
+    }, [tag, config, home()]);
+    try {
+      await run(page);
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  });
+const ids = (page) => page.evaluate(() => window.el._items.map((x) => x.id));
+const calls = (page) => page.evaluate(() => window.calls.splice(0));
+
+live("the devices found, what is active first, an illustrated header unless told otherwise", TAG, {}, async (page) => {
+  assert.deepEqual(await ids(page), ["lock.garage", "lock.shed", "lock.front", "lock.vault"]);
+  assert.equal(await page.locator(".banner").count(), 1);
+  assert.equal(await page.locator(".tile").count(), 4);
+  assert.equal(await page.locator(".pill").first().innerText(), "2 not locked");
+});
+
+live("the order of the list, names of their own, hidden and unknown ones left out", TAG, { illustration: false, entities: [{ entity: "lock.front", name: "Mine <b>", image: "lever" }, "lock.nowhere", { entity: "lock.garage", hidden: true }, "lock.shed"] }, async (page) => {
+  assert.deepEqual(await ids(page), ["lock.front", "lock.shed"]);
+  assert.equal(await page.locator(".banner").count(), 0);
+  assert.equal(await page.locator(".txt b").first().innerText(), "Mine <b>");
+});
+
+live("its buttons act without unfolding anything", TAG, { illustration: false }, async (page) => {
+  const button = (id) => page.locator(`.tile[data-id="${id}"] .act`);
+  await button("lock.garage").click();
+  assert.deepEqual(await calls(page), [["lock", "lock", { entity_id: "lock.garage" }]]);
+  // Unlocking takes two taps.
+  await button("lock.front").click();
+  assert.deepEqual(await calls(page), []);
+  await button("lock.front").click();
+  assert.deepEqual(await calls(page), [["lock", "unlock", { entity_id: "lock.front" }]]);
+  // Lock all leaves the shed alone, whose door is open; a lock with a code asks for it in its card.
+  await page.locator(".plain .act").click();
+  assert.deepEqual(await calls(page), [["lock", "lock", { entity_id: "lock.garage" }]]);
+  await button("lock.vault").click();
+  assert.equal(await page.locator(".panel").count(), 1);
+  assert.deepEqual(await calls(page), []);
+  await page.locator(".close").click();
+  assert.equal(await page.locator(".panel").count(), 0);
+});
+
+live("a tap unfolds the full card, kept through the updates; the cross, Escape or a click elsewhere folds it back", TAG, {}, async (page) => {
+  const hit = page.locator(".tile .hit").nth(1);
+  await hit.click();
+  const kept = await page.evaluate(() => {
+    const card = window.el.shadowRoot.querySelector(".panel > *");
+    window.el.hass = { ...window.el.hass };
+    return card === window.el.shadowRoot.querySelector(".panel > *") && card.localName;
+  });
+  assert.equal(kept, "smartlock-card");
+  await page.locator(".close").click();
+  assert.equal(await page.locator(".panel").count(), 0);
+  await hit.press("Enter");
+  assert.equal(await page.locator(".panel").count(), 1);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".panel").count(), 0);
+  await hit.click();
+  await page.mouse.click(900, 1500);
+  assert.equal(await page.locator(".panel").count(), 0);
+});
+
+live("nothing is drawn again when nothing shown has changed", TAG, {}, async (page) => {
+  const drawn = await page.evaluate(() => {
+    let n = 0;
+    const draw = window.el._draw;
+    window.el._draw = (...a) => {
+      n++;
+      return draw.apply(window.el, a);
+    };
+    for (let i = 0; i < 5; i++) window.el.hass = { ...window.el.hass };
+    return n;
+  });
+  assert.equal(drawn, 0);
+});
+
+live("a single device is the card itself, unfolded under its own header", TAG, { entities: ["lock.front"] }, async (page) => {
+  assert.equal(await page.locator(".tile").count(), 0);
+  assert.equal(await page.locator(".title").first().innerText(), "Front door");
+  await page.locator(".hit").click({ position: { x: 20, y: 20 } });
+  assert.equal(await page.locator(".panel").count(), 1);
+});
+
+live("none: says so", TAG, { area: "nowhere" }, async (page) => {
+  assert.equal(await page.locator(".none").innerText(), "No lock found");
+});
+
+live("the editor: another picture, the order, hidden, then automatic again", `${TAG}-editor`, {}, async (page) => {
+  const last = () => page.evaluate(() => window.sent.at(-1).entities);
+  await page.locator('[data-act="pick"]').first().click();
+  await page.locator('[data-value="lever"]').first().click();
+  assert.deepEqual((await last())[0], { entity: ["lock.garage", "lock.shed", "lock.front", "lock.vault"][0], image: "lever" });
+  await page.locator(".grip").first().press("ArrowDown");
+  assert.equal((await last())[1].entity, ["lock.garage", "lock.shed", "lock.front", "lock.vault"][0]);
+  await page.locator('[data-act="eye"]').first().click();
+  assert.equal((await last())[0].hidden, true);
+  await page.locator(".reset").click();
+  assert.equal(await last(), undefined);
+});

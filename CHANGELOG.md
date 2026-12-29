@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0 - 2026-12-29
+
+### Features
+- **Smart Lock Overview** (`custom:smartlock-overview-card`): the locks of a room (`area`), of a list (`entities`) or of the whole home, one illustrated tile each, what is not locked first. A tile's button locks at once and unlocks on a second tap; a tap on the rest unfolds the full card under the header.
+- Its header is illustrated like the other cards' (`illustration: false` for the plain one), with how many locks are not locked and **Lock all**, which leaves a lock whose door is open alone.
+- A room with a **single lock** gets that lock's own header, with its button, rather than a list of one.
+- Its visual editor lists the locks: drag them in the order you want, tap a picture to choose another one, hide one with its eye.
+
 ## 1.13.0 - 2026-12-28
 
 ### Features

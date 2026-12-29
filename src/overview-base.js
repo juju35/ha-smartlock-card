@@ -1,0 +1,581 @@
+// ---------------------------------------------------------------------------
+// Overview: one tile a device
+// ---------------------------------------------------------------------------
+// What the overviews of the ha-* cards have in common: an illustrated header, a tile for each device, one of them
+// unfolded into its full card under the header, and nothing but that device when there is only one. The subclass says
+// what a device is:
+//   static tag, full       its own element, and the full card's
+//   _t(key, vars)          a text in the card's language
+//   _found()               the entities shown when `entities` is not set
+//   _item(conf)            { id, conf, fullName, area, state, label, sub, tone, pic, kindName, on, rank, actions, bar, sig }
+//   _summary(items)        { icon, status, tone, sub, all } of the header
+//   _scene(items)          the picture of the header, an <svg>
+//   _act(item, action)     what a button of a tile does; _all(action) one of the header; _level(item, 0…1) the bar
+import { esc } from "./helpers.js";
+import { morph } from "./shared-styles.js";
+
+const ovSvg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const OV_ICON = {
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  power: '<path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/>',
+  play: '<path d="M8 5l11 7-11 7z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  stop: '<rect x="6.500" y="6.500" width="11" height="11" rx="1"/>',
+  previous: '<path d="M18 6l-8 6 8 6zM6 6v12"/>',
+  next: '<path d="M6 6l8 6-8 6zM18 6v12"/>',
+  home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  unlock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.500-2"/>',
+  minus: '<path d="M6 12h12"/>',
+  plus: '<path d="M12 6v12M6 12h12"/>',
+  clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',
+  eye: '<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.500"/>',
+  hidden: '<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.500"/><path d="M4 4l16 16"/>',
+};
+export const ovIcon = (name) => ovSvg(OV_ICON[name]);
+const OV_HOLD_MS = 500;
+const OV_MOVE_PX = 8;
+// A second tap confirms, within this time.
+const OV_SURE_MS = 5000;
+
+// An item of `entities`: an ID, or an object with its own options.
+export const ovEntry = (e) => (typeof e === "string" ? { entity: e } : e && typeof e === "object" && e.entity ? e : null);
+// Which tile takes the whole row, so that an odd number on two columns leaves no gap: the first one that is active, else the last.
+export const ovWide = (items, cols) => {
+  if (cols !== 2 || items.length % 2 === 0) return -1;
+  const active = items.findIndex((x) => x.rank);
+  return active < 0 ? items.length - 1 : active;
+};
+// The name on a tile, without the room's in front of it: the header says it.
+export const ovShort = (name, area) => {
+  const rest = area && name.toLowerCase().startsWith(`${area.toLowerCase()} `) ? name.slice(area.length + 1).trim() : "";
+  return rest ? rest[0].toUpperCase() + rest.slice(1) : name;
+};
+const ovInDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
+
+export class OvCard extends HTMLElement {
+  // A page that builds this card for a room can pass its devices in `entities`.
+  static get takesEntities() {
+    return true;
+  }
+
+  static getStubConfig() {
+    return {};
+  }
+
+  // biome-ignore lint/complexity/noThisInStatic: each card opens its own editor.
+  static getConfigElement() {
+    // biome-ignore lint/complexity/noThisInStatic: each card opens its own editor.
+    return document.createElement(`${this.tag}-editor`);
+  }
+
+  constructor() {
+    super();
+    // A press and a release outside of the card fold the open device back; on iOS, a tap on the page sends no click.
+    let outside = false;
+    this._onDown = (ev) => {
+      outside = !ev.composedPath().includes(this);
+    };
+    this._onUp = (ev) => {
+      if (outside && this._opened && !ovInDialog(ev)) this._unfold(null);
+      outside = false;
+    };
+  }
+
+  connectedCallback() {
+    document.addEventListener("pointerdown", this._onDown, true);
+    document.addEventListener("pointerup", this._onUp, true);
+    this._update();
+  }
+
+  // Left (another view): everything folded back.
+  disconnectedCallback() {
+    document.removeEventListener("pointerdown", this._onDown, true);
+    document.removeEventListener("pointerup", this._onUp, true);
+    clearTimeout(this._sureTimer);
+    this._opened = this._sure = this._sig = null;
+    this._busy = false;
+    this._panel?.remove();
+    this._panel = null;
+  }
+
+  setConfig(config) {
+    if (config.entities != null && !Array.isArray(config.entities)) throw new Error("`entities` must be a list");
+    this._config = { ...this.constructor.defaults, ...config };
+    this._opened = this._sure = this._sig = null;
+    this._update();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    // Not under the finger: the button pressed would be another one when it is released.
+    if (!this._busy) this._update();
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  getCardSize() {
+    const n = this._items?.length || 1;
+    return n === 1 ? 2 : 2 + Math.ceil(n / this._cols()) * 2;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6, rows: "auto" };
+  }
+
+  _cols() {
+    return Math.min(4, Math.max(1, Math.round(Number(this._config.columns)) || 2));
+  }
+
+  _dark() {
+    return !!this._hass.themes?.darkMode;
+  }
+
+  // Night picture: forced by `illustration_theme`, else Home Assistant's dark theme.
+  _night() {
+    const theme = this._config.illustration_theme;
+    return theme === "night" || (theme !== "day" && this._dark());
+  }
+
+  _areaOf(id) {
+    const h = this._hass;
+    const e = h.entities?.[id];
+    const dev = h.devices?.[e?.device_id];
+    return h.areas?.[e?.area_id ?? dev?.area_id ?? h.devices?.[dev?.parent_device_id]?.area_id];
+  }
+
+  // The entities of a domain, in `area` when there is one, by room and by name.
+  _domain(domain, keep = () => true) {
+    const h = this._hass;
+    const { area } = this._config;
+    const at = (id) => `${this._areaOf(id)?.name || "\uffff"}\n${h.states[id].attributes?.friendly_name || id}`;
+    return Object.keys(h.states)
+      .filter((id) => id.startsWith(`${domain}.`) && !h.entities?.[id]?.hidden && !h.entities?.[id]?.entity_category && (!area || this._areaOf(id)?.area_id === area) && keep(id))
+      .sort((a, b) => at(a).localeCompare(at(b)));
+  }
+
+  // The devices in the order of the list (hidden ones left out), else the ones found.
+  _entries() {
+    const c = this._config;
+    const out = new Set(c.exclude || []);
+    const given = c.entities?.length ? c.entities.map(ovEntry).filter((e) => e && !e.hidden) : this._found().map((entity) => ({ entity }));
+    return given.filter((e) => this._hass.states[e.entity] && !out.has(e.entity));
+  }
+
+  // As told by `sort`, else in the order of the list, else what is active first.
+  _sort() {
+    return this._config.sort || (this._config.entities?.length ? "config" : "state");
+  }
+
+  _collect() {
+    const items = this._entries().map((conf) => this._item(conf));
+    // In one room, its name goes: the header says it.
+    const room = this._room(items);
+    for (const x of items) x.name = x.conf.name || (room ? ovShort(x.fullName, room.name) : x.fullName);
+    const by = { name: (a, b) => a.name.localeCompare(b.name), state: (a, b) => (b.rank || 0) - (a.rank || 0) }[this._sort()];
+    return by ? items.sort(by) : items;
+  }
+
+  // ── Drawing ──
+  _update() {
+    if (!this._config || !this._hass) return;
+    if (!this.shadowRoot) this._build();
+    const items = (this._items = this._collect());
+    if (this._opened && !items.some((x) => x.id === this._opened)) this._opened = null;
+    // Drawn again only when something shown has changed.
+    const sum = items.length ? this._summary(items) : null;
+    const sig = JSON.stringify([items.map((x) => [x.id, x.name, x.area?.name, x.state, x.label, x.sub, x.tone, x.pic, x.actions, x.bar, x.sig]), sum, this._opened, this._sure, this._night(), this._dark(), this._t("ov_close")]);
+    if (sig !== this._sig) {
+      this._sig = sig;
+      this._draw(items, sum);
+    }
+    this._fillPanel(items.find((x) => x.id === this._opened));
+  }
+
+  _build() {
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>${OV_STYLES}${this.constructor.styles || ""}</style><ha-card><div class="top"></div><div class="tiles"></div></ha-card>`;
+    this._card = root.querySelector("ha-card");
+    this._top = root.querySelector(".top");
+    this._tiles = root.querySelector(".tiles");
+    this._listen(root);
+  }
+
+  _draw(items, sum) {
+    const focused = this._keyboard ? this.shadowRoot.activeElement?.dataset?.k : null;
+    const lone = items.length === 1;
+    const cols = this._cols();
+    const wide = ovWide(items, cols);
+    this._card.style.setProperty("--c", lone ? items[0].tone : sum?.tone || "var(--secondary-text-color, #8a9097)");
+    morph(this._top, !items.length ? `${this._head({ title: this._title(items), sum: { icon: "", status: "", sub: "" }, scene: this._scene(items) })}<div class="none">${esc(this._t("ov_none"))}</div>` : lone ? this._single(items[0], sum) : this._head({ title: this._title(items), sum, scene: this._scene(items) }));
+    this._tiles.hidden = lone || !items.length;
+    this._tiles.style.setProperty("--cols", cols);
+    morph(this._tiles, lone ? "" : items.map((x, i) => this._tile(x, i === wide)).join(""));
+    if (focused) this.shadowRoot.querySelector(`[data-k="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+
+  // The room of the devices, when they are all in the same one.
+  _room(items) {
+    const first = items[0]?.area;
+    return first && items.every((x) => x.area === first) ? first : null;
+  }
+
+  _title(items) {
+    const c = this._config;
+    return c.title || (c.area && this._hass.areas?.[c.area]?.name) || this._room(items)?.name || this._t("ov_title");
+  }
+
+  // The header: on its picture, or plain with `illustration: false`.
+  _head({ title, sum, scene, hit = "", buttons = null }) {
+    const banner = this._config.illustration !== false;
+    const acts = buttons ?? (sum.all || []).map((a) => this._button(a, "", `all-${a.k}`, true)).join("");
+    const pill = sum.status ? `<span class="pill" title="${esc(sum.status)}"><i></i><span>${esc(sum.status)}</span></span>` : "";
+    const sub = sum.sub ? `<div class="sub">${esc(sum.sub)}</div>` : "";
+    const badge = sum.icon ? `<div class="badge">${sum.icon}</div>` : "";
+    return `<div class="${banner ? `banner${this._night() ? " night" : ""}` : "plain"}">${banner ? `<div class="scene" aria-hidden="true">${scene}</div><div class="ground"></div>` : ""}${hit}
+      <div class="head">${badge}<div class="tt"><div class="trow"><span class="title">${esc(title)}</span>${pill}</div>${sub}</div></div>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
+  }
+
+  // A button of a tile, or of the header with its words.
+  _button(a, name, key, words = false) {
+    const sure = this._sure === key;
+    const label = esc(sure ? this._t("ov_sure") : [a.label, name].filter(Boolean).join(" · "));
+    return `<button class="act${a.on ? " on" : ""}${sure ? " sure" : ""}${words ? " words" : ""}" data-k="${esc(key)}" data-act="${a.k}"${a.off ? " disabled" : ""}${a.on == null ? "" : ` aria-pressed="${!!a.on}"`} title="${label}" aria-label="${label}">${ovIcon(a.icon)}${words && !a.bare ? `<span>${label}</span>` : ""}</button>`;
+  }
+
+  _actions(x) {
+    return (x.actions || []).map((a) => (a.text ? `<span class="aim">${esc(a.text)}</span>` : this._button(a, x.name, `a-${a.k}-${x.id}`))).join("");
+  }
+
+  _tile(x, wide) {
+    const label = esc(`${x.name} · ${x.state}`);
+    const open = this._opened === x.id;
+    const acts = this._actions(x);
+    // More than one button goes on a row of its own, unless the tile has the whole width.
+    const under = acts && !wide && x.actions.length > 1;
+    return `<div class="tile${x.on ? " on" : ""}${x.na ? " na" : ""}${open ? " sel" : ""}${wide ? " wide" : ""}" data-id="${esc(x.id)}" style="--t:${esc(x.tone)}">
+      <button class="hit" data-k="o-${esc(x.id)}" aria-expanded="${open}" aria-label="${label}" title="${label}"></button>
+      <div class="row"><span class="pic">${x.pic}</span><span class="txt"><b>${esc(x.name)}</b><small>${esc(x.state)}</small></span>${acts && !under ? `<span class="acts">${acts}</span>` : ""}</div>${under ? `<div class="acts under">${acts}</div>` : ""}${this._bar(x)}</div>`;
+  }
+
+  // The bar under a tile: a slider when `slide` says what it sets, else a measure.
+  _bar(x) {
+    if (!x.bar) return "";
+    if (x.bar.spans) return `<div class="bar">${x.bar.spans.map(([a, w, live]) => `<i class="${live ? "live" : ""}" style="left:${a}%;width:${w}%"></i>`).join("")}</div>`;
+    const pct = Math.round(x.bar.level * 100);
+    const slide = x.bar.slide ? ` role="slider" tabindex="0" data-k="b-${esc(x.id)}" aria-label="${esc(`${x.name} · ${x.bar.slide}`)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"` : "";
+    return `<div class="bar"${slide}><i style="left:0;width:${pct}%"></i></div>`;
+  }
+
+  // One device: its own header, with its buttons and its bar.
+  _single(x, sum) {
+    const open = this._opened === x.id;
+    const label = esc(`${x.name} · ${x.state}`);
+    const hit = `<button class="hit" data-k="o-${esc(x.id)}" aria-expanded="${open}" aria-label="${label}"></button>`;
+    const sub = x.sub ?? x.area?.name ?? "";
+    const acts = this._actions(x);
+    const wrap = (html) => `<div class="lone" data-id="${esc(x.id)}" style="--t:${esc(x.tone)}">${html}${this._bar(x)}</div>`;
+    const many = (x.actions || []).length > 1;
+    if (this._config.illustration !== false) {
+      const head = this._head({ title: x.conf.name || x.fullName, sum: { icon: sum.icon, status: x.label, sub }, scene: this._scene([x]), hit, buttons: many ? "" : acts });
+      return wrap(`${head}${many ? `<div class="acts under">${acts}</div>` : ""}`);
+    }
+    return wrap(`${hit}<div class="row"><span class="pic">${x.pic}</span><span class="txt"><span class="trow"><span class="title">${esc(x.name)}</span><span class="pill"><i></i><span>${esc(x.label)}</span></span></span>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${acts ? `<span class="acts">${acts}</span>` : ""}</div>`);
+  }
+
+  // The full card of the open device, made once and kept while it stays open.
+  _fillPanel(item) {
+    const key = item && JSON.stringify(item.conf);
+    if (this._panel && this._panel._ovKey !== key) {
+      this._panel.remove();
+      this._panel = null;
+    }
+    if (!item) return;
+    if (!this._panel) {
+      const tag = this._fullTag(item);
+      if (!customElements.get(tag)) return;
+      const { hidden, ...conf } = item.conf;
+      const panel = document.createElement("div");
+      panel.className = "panel";
+      panel._ovKey = key;
+      const card = document.createElement(tag);
+      card.setConfig({ type: `custom:${tag}`, ...(this._config.language ? { language: this._config.language } : {}), ...this._full({ ...item, conf }), illustration: false });
+      const close = document.createElement("button");
+      close.className = "close";
+      close.dataset.k = "close";
+      close.innerHTML = ovIcon("close");
+      panel.append(card, close);
+      panel._ovCard = card;
+      this._panel = panel;
+      this._card.insertBefore(panel, this._tiles);
+    }
+    this._panel.lastChild.title = this._t("ov_close");
+    this._panel.lastChild.setAttribute("aria-label", this._t("ov_close"));
+    this._panel.style.setProperty("--t", item.tone);
+    this._panel._ovCard.hass = this._hass;
+  }
+
+  _fullTag() {
+    return this.constructor.full;
+  }
+
+  // Opens a device, or folds it back; the keyboard goes back to its tile.
+  _unfold(id) {
+    const from = this._opened;
+    this._opened = id;
+    this._update();
+    if (id) this._panel?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    else if (from && this._keyboard) this.shadowRoot.querySelector(`[data-k="o-${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
+  }
+
+  // ── Hands ──
+  _moreInfo(id) {
+    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
+  }
+
+  _call(domain, service, data) {
+    // Home Assistant shows a failed call by itself.
+    Promise.resolve(this._hass.callService(domain, service, data)).catch(() => {});
+  }
+
+  _itemOf(el) {
+    return (this._items || []).find((x) => x.id === el.closest("[data-id]")?.dataset.id);
+  }
+
+  _listen(root) {
+    let hold = null;
+    let held = false;
+    const free = () => {
+      clearTimeout(hold);
+      if (!this._busy) return;
+      this._busy = false;
+      // What came meanwhile, after the click of this release.
+      setTimeout(() => this.isConnected && this._update(), 0);
+    };
+    root.addEventListener("pointerdown", (ev) => {
+      this._keyboard = false;
+      held = false;
+      if (ev.button || ev.target.closest(".panel")) return;
+      this._busy = true;
+      window.addEventListener("pointerup", free, { once: true });
+      window.addEventListener("pointercancel", free, { once: true });
+      const bar = ev.target.closest(".bar[role]");
+      if (bar) return this._drag(bar, ev);
+      const hit = ev.target.closest(".hit");
+      const x = hit && this._itemOf(hit);
+      if (!x) return;
+      const at = [ev.clientX, ev.clientY];
+      const stop = (e) => {
+        if (Math.hypot(e.clientX - at[0], e.clientY - at[1]) > OV_MOVE_PX) clearTimeout(hold);
+      };
+      hit.addEventListener("pointermove", stop);
+      window.addEventListener("pointerup", () => hit.removeEventListener("pointermove", stop), { once: true });
+      hold = setTimeout(() => {
+        held = true;
+        this._moreInfo(x.id);
+      }, OV_HOLD_MS);
+    });
+    root.addEventListener("click", (ev) => {
+      if (ev.composedPath().some((n) => n === this._panel?._ovCard)) return;
+      const el = ev.target.closest("button");
+      if (!el) return;
+      ev.stopPropagation();
+      if (el.dataset.k === "close") return this._unfold(null);
+      if (el.classList.contains("hit")) {
+        const id = this._itemOf(el)?.id;
+        if (id && !held) this._unfold(this._opened === id ? null : id);
+        held = false;
+        return;
+      }
+      if (el.dataset.act) this._press(el);
+    });
+    root.addEventListener("contextmenu", (ev) => ev.target.closest(".hit") && ev.preventDefault());
+    root.addEventListener("keydown", (ev) => {
+      this._keyboard = true;
+      if (ev.key === "Escape" && this._opened) {
+        ev.stopPropagation();
+        return this._unfold(null);
+      }
+      const bar = ev.target.closest?.(".bar[role]");
+      const step = { ArrowLeft: -0.1, ArrowDown: -0.1, ArrowRight: 0.1, ArrowUp: 0.1 }[ev.key];
+      if (!bar || !step) return;
+      ev.preventDefault();
+      const x = this._itemOf(bar);
+      const level = Math.min(1, Math.max(0, Number(bar.getAttribute("aria-valuenow")) / 100 + step));
+      this._show(bar, level);
+      clearTimeout(this._stepTimer);
+      this._stepTimer = setTimeout(() => this._level(x, level), 400);
+    });
+  }
+
+  // A button: at once, or on a second tap when it asks to be sure.
+  _press(el) {
+    const key = el.dataset.k;
+    const all = key.startsWith("all-");
+    const x = all ? null : this._itemOf(el);
+    const list = all ? this._summary(this._items).all : x?.actions;
+    const action = list?.find((a) => a.k === el.dataset.act);
+    if (!action) return;
+    clearTimeout(this._sureTimer);
+    if (action.sure && this._sure !== key) {
+      this._sure = key;
+      this._sureTimer = setTimeout(() => {
+        this._sure = null;
+        this._update();
+      }, OV_SURE_MS);
+    } else {
+      this._sure = null;
+      if (all) this._all(action.k);
+      else this._act(x, action.k);
+    }
+    this._sig = null;
+    this._update();
+  }
+
+  _show(bar, level) {
+    const pct = Math.round(level * 100);
+    bar.setAttribute("aria-valuenow", String(pct));
+    bar.firstElementChild.style.width = `${pct}%`;
+  }
+
+  // The bar follows the finger, and is sent once released. A tap on it unfolds the device, so that a finger scrolling
+  // the page never sets anything.
+  _drag(bar, down) {
+    const x = this._itemOf(bar);
+    let level = null;
+    const at = (ev) => {
+      const r = bar.getBoundingClientRect();
+      return Math.min(1, Math.max(0, (ev.clientX - r.left) / Math.max(1, r.width)));
+    };
+    const off = new AbortController();
+    const on = (type, act) => bar.addEventListener(type, act, { signal: off.signal });
+    on("pointermove", (ev) => {
+      const [dx, dy] = [Math.abs(ev.clientX - down.clientX), Math.abs(ev.clientY - down.clientY)];
+      if (level == null && (dx < OV_MOVE_PX || dx < dy)) return;
+      if (level == null) bar.setPointerCapture(ev.pointerId);
+      level = at(ev);
+      this._show(bar, level);
+    });
+    on("pointerup", () => {
+      off.abort();
+      if (level == null) this._unfold(this._opened === x.id ? null : x.id);
+      else this._level(x, level);
+    });
+    on("pointercancel", () => {
+      off.abort();
+      this._sig = null;
+    });
+  }
+}
+
+export const OV_STYLES = `
+  :host { display: block; min-width: 0; }
+  ha-card { container: ov / inline-size; padding: 12px; overflow: hidden; color: var(--primary-text-color); }
+  button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, .bar:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  svg { display: block; }
+  .plain, .banner { position: relative; display: flex; align-items: center; gap: 10px; }
+  .head { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+  .badge { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+  .badge svg, .badge ha-icon { width: 24px; height: 24px; --mdc-icon-size: 24px; }
+  .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  /* The pill stands after the title when there is room, else under it. */
+  .trow { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px; min-width: 0; max-height: 40px; overflow: hidden; }
+  .title { max-width: 100%; font-size: 16px; font-weight: 500; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; line-height: 16px;
+          background: color-mix(in srgb, var(--c) 14%, transparent); color: color-mix(in srgb, var(--c) 50%, var(--primary-text-color, #212121)); }
+  .pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill i { display: none; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+  .sub { font-size: 13px; line-height: 18px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .none { margin-top: 12px; padding: 12px; border-radius: 10px; font-size: 13px; color: var(--secondary-text-color); background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  /* The illustrated header: 90 px, the text on the wall, the picture at the right, a 10 px ground strip. */
+  .banner { height: 90px; margin: -12px -12px 0; overflow: hidden; --sw: 164px; --bt: #17202c; --bs: #3f4b5b; background: #f3ece2; }
+  .banner.night { --bt: #f2f5fa; --bs: #c3ccda; background: #272320; }
+  .banner .scene { position: absolute; inset: 0; }
+  .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; }
+  .banner .head { position: relative; height: 80px; margin-bottom: 10px; padding: 0 calc(var(--sw) + 4px) 0 14px; box-sizing: border-box; pointer-events: none; }
+  .banner .title { color: var(--bt); }
+  .banner .sub { color: var(--bs); }
+  .banner .badge { background: rgba(255,255,255,.62); box-shadow: inset 0 0 0 1px rgba(13,42,69,.12); color: color-mix(in srgb, var(--c) 85%, #10283f); }
+  .banner.night .badge { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: color-mix(in srgb, var(--c) 72%, #fff); }
+  .banner .pill { background: color-mix(in srgb, var(--c) 18%, rgba(255,255,255,.78)); color: color-mix(in srgb, var(--c) 45%, #0d2a45); }
+  .banner.night .pill { background: color-mix(in srgb, var(--c) 30%, rgba(8,18,38,.55)); color: color-mix(in srgb, var(--c) 35%, #fff); }
+  .banner .pill i { display: block; }
+  .banner .acts { position: absolute; z-index: 2; top: 6px; right: 6px; gap: 6px; }
+  .banner .act { position: relative; width: 28px; height: 28px; min-width: 0; min-height: 0; padding: 0; border: 0; justify-content: center; color: #33506b; background: rgba(255,255,255,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); }
+  .banner.night .act { color: #fff; background: rgba(20,26,38,.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+  .banner .act::after { content: ""; position: absolute; inset: -6px -3px; }
+  .banner .act svg { width: 16px; height: 16px; }
+  .banner .act span { display: none; }
+  @container ov (max-width: 379px) { .banner { --sw: 138px; } }
+  @container ov (max-width: 319px) { .banner { --sw: 104px; } }
+  @container ov (max-width: 260px) { .banner { --sw: 64px; } .badge { display: none; } }
+  /* Tiles. */
+  .tiles { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-flow: dense; gap: 8px; margin-top: 12px; }
+  .tiles[hidden] { display: none; }
+  .tile { position: relative; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-radius: 10px;
+          background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  .tile.wide { grid-column: 1 / -1; }
+  .tile.sel { box-shadow: inset 0 0 0 2px var(--t); }
+  .tile.na { opacity: .6; }
+  .hit { position: absolute; inset: 0; border-radius: 10px; touch-action: pan-y; }
+  .hit:hover { background: color-mix(in srgb, var(--t) 8%, transparent); }
+  .banner .hit { z-index: 1; border-radius: 0; }
+  .row { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; pointer-events: none; }
+  .row .act, .acts.under .act { pointer-events: auto; }
+  /* A plate behind the drawing: a dark device still shows on a dark card. */
+  .pic { flex: none; box-sizing: border-box; width: 56px; height: 56px; padding: 4px; border-radius: 10px; display: grid; place-items: center; overflow: hidden;
+         background: color-mix(in srgb, var(--primary-text-color, #212121) 9%, transparent); }
+  .pic > * { max-width: 100%; max-height: 100%; }
+  .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .txt b { font-size: 14px; font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .txt small { font-size: 13px; line-height: 1.3; color: var(--secondary-text-color); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .tile.on .txt small { color: color-mix(in srgb, var(--t) 55%, var(--primary-text-color, #212121)); }
+  .acts { flex: none; display: flex; align-items: center; gap: 6px; }
+  .acts.under { position: relative; justify-content: space-between; pointer-events: none; }
+  .act { flex: none; min-height: 40px; min-width: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; white-space: nowrap;
+         color: var(--primary-text-color); border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
+  .act svg { width: 20px; height: 20px; flex: none; }
+  .act:hover { background: color-mix(in srgb, var(--t, var(--c)) 8%, transparent); border-color: color-mix(in srgb, var(--t, var(--c)) 40%, transparent); }
+  .act.on { color: color-mix(in srgb, var(--t, var(--c)) 75%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--t, var(--c)) 55%, transparent); }
+  .act[disabled] { opacity: .35; pointer-events: none; }
+  .act.sure, .banner .act.sure { color: #fff; background: var(--error-color, #db4437); border-color: transparent; }
+  .plain .act.words { padding: 0 14px; }
+  .plain .act.words:not(:has(span)) { padding: 0; }
+  .aim { min-width: 34px; text-align: center; font-size: 15px; font-weight: 500; color: color-mix(in srgb, var(--t) 55%, var(--primary-text-color, #212121)); }
+  @container ov (max-width: 400px) { .plain .act.words span { display: none; } .plain .act.words { padding: 0; } }
+  /* 8 px to see, 24 px to grab. */
+  .bar { position: relative; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--primary-text-color, #212121) 14%, transparent); pointer-events: none; }
+  .bar[role] { pointer-events: auto; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .bar[role]::after { content: ""; position: absolute; inset: -8px 0; }
+  .bar i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 4px; background: var(--t); }
+  .bar i:not(.live):not(:only-child) { opacity: .6; }
+  /* The open device, under the header. */
+  .panel { position: relative; margin-top: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 60%, transparent);
+           --ha-card-background: transparent; --ha-card-box-shadow: none; --ha-card-border-width: 0; --ov-close: 36px; }
+  .close { position: absolute; z-index: 2; top: 6px; right: 6px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--secondary-text-color); }
+  .close svg { width: 20px; height: 20px; }
+  .close:hover { color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color, #212121) 8%, transparent); }
+  /* A single device is the card: unfolded, it stays the header of its full card, which does without its own. */
+  .lone { position: relative; display: flex; flex-direction: column; gap: 10px; }
+  .lone .row { gap: 12px; }
+  /* Nothing under it: the card ends on the banner's ground. */
+  .lone > .banner:last-child { margin-bottom: -12px; }
+  .lone .pic { width: 60px; height: 60px; }
+  .lone > .banner + .acts, .lone > .banner + .bar { margin-top: 2px; }
+  .top:has(.lone) + .panel { box-shadow: none; margin-top: 12px; --ov-head: none; --ov-close: 0px; }
+  .top:has(.lone) + .panel > .close { display: none; }
+  .lone:has(> .hit[aria-expanded="true"]) > .bar, .lone:has(.banner > .hit[aria-expanded="true"]) > :not(.banner) { display: none; }
+  /* A phone: the button under the name, which keeps the width. */
+  @container ov (max-width: 420px) {
+    .tile:not(.wide) .row { flex-wrap: wrap; }
+    .tile:not(.wide) .row .acts { flex: 1 0 100%; }
+    .tile:not(.wide) .row .txt { flex-basis: 0; }
+    .tile:not(.wide) .row .act { flex: 1; min-height: 36px; }
+  }
+  @container ov (max-width: 260px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+`;

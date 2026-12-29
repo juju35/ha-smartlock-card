@@ -13,4 +13,7 @@ import "./shared-styles.js";
 import "./full-card.js";
 import "./mini-card.js";
 import "./visual-editors.js";
+import "./overview-base.js";
+import "./overview-editor.js";
+import "./overview-card.js";
 import "./register.js";

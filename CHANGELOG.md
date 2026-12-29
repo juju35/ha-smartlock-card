@@ -7,7 +7,7 @@
 - Its header is illustrated like the other cards' (`illustration: false` for the plain one), with how many locks are not locked and **Lock all**, which leaves a lock whose door is open alone.
 - A room with a **single lock** gets that lock's own header, with its button, rather than a list of one.
 - Its visual editor lists the locks: drag them in the order you want, tap a picture to choose another one, hide one with its eye.
-- The page never jumps: a card unfolds under the row of its tile, and the tiles keep their places for a minute after they moved or the card was touched.
+- The page never jumps: a card unfolds under the row of its tile, and the tiles keep their places for a minute after they moved or the card was touched (ten seconds for a new alert).
 
 ## 1.13.0 - 2026-12-28
 

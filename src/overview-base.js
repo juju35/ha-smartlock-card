@@ -7,7 +7,7 @@
 //   static tag, full       its own element, and the full card's
 //   _t(key, vars)          a text in the card's language
 //   _found()               the entities shown when `entities` is not set
-//   _item(conf)            { id, conf, fullName, area, state, label, sub, tone, pic, kindName, on, rank, actions, bar, sig } — `picKey` when the picture is not the same text each time
+//   _item(conf)            { id, conf, fullName, area, state, label, sub, tone, pic, kindName, on, rank, actions, bar, sig, urgent } — `picKey` when the picture is not the same text each time
 //   _summary(items)        { icon, status, tone, sub, all } of the header
 //   _scene(items)          the picture of the header, an <svg>
 //   _act(item, action)     what a button of a tile does; _all(action) one of the header; _level(item, 0…1) the bar
@@ -44,6 +44,8 @@ const OV_SURE_MS = 5000;
 const OV_GUARD_MS = 400;
 // The tiles keep their places this long after they moved or the card was touched: never under a finger about to tap again.
 const OV_STEADY_MS = 60000;
+// Less for a new alert (`urgent`), which takes its place as soon as the card is left alone.
+const OV_URGENT_MS = 10000;
 
 // An item of `entities`: an ID, or an object with its own options.
 export const ovEntry = (e) => (typeof e === "string" ? { entity: e } : e && typeof e === "object" && e.entity ? e : null);
@@ -100,6 +102,7 @@ export class OvCard extends HTMLElement {
     document.removeEventListener("pointerdown", this._onDown, true);
     document.removeEventListener("pointerup", this._onUp, true);
     clearTimeout(this._sureTimer);
+    clearTimeout(this._urgentTimer);
     this._opened = this._sure = this._sig = this._places = null;
     this._busy = false;
     this._panel?.remove();
@@ -191,10 +194,14 @@ export class OvCard extends HTMLElement {
     const now = Date.now();
     const old = this._places;
     const by = new Map(items.map((x) => [x.id, x]));
-    if (old && old.length === items.length && old.every((p) => by.has(p.id)) && (this._opened || now - this._settled < OV_STEADY_MS)) {
+    clearTimeout(this._urgentTimer);
+    const news = old?.some((p) => !p.urgent && by.get(p.id)?.urgent);
+    const left = this._settled + (news ? OV_URGENT_MS : OV_STEADY_MS) - now;
+    if (old && old.length === items.length && old.every((p) => by.has(p.id)) && (this._opened || left > 0)) {
+      if (news && !this._opened && this.isConnected) this._urgentTimer = setTimeout(() => this._update(), left);
       return old.map(({ id, whole, lead }) => Object.assign(by.get(id), { whole, lead }));
     }
-    const places = items.map((x) => ({ id: x.id, whole: (x.whole = !!x.whole), lead: (x.lead = !!x.rank) }));
+    const places = items.map((x) => ({ id: x.id, whole: (x.whole = !!x.whole), lead: (x.lead = !!x.rank), urgent: !!x.urgent }));
     if (old && JSON.stringify(places) !== JSON.stringify(old)) this._settled = now;
     this._places = places;
     return items;

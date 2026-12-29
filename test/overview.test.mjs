@@ -233,3 +233,21 @@ live("a lock that says nothing is never told locked", TAG, { entities: ["lock.fr
   });
   assert.equal(await page.locator(".pill").first().innerText(), "Unavailable · 1");
 });
+
+live("a new alert takes its place ten seconds after the card was touched, by itself", TAG, {}, async (page) => {
+  const places = await page.evaluate(async () => {
+    const { el } = window;
+    const at = () => el._items.findIndex((x) => x.id === "lock.front");
+    const before = at();
+    el.shadowRoot.querySelector("ha-card").dispatchEvent(new Event("pointermove", { bubbles: true, composed: true }));
+    el._settled = Date.now() - 9700;
+    const { hass } = el;
+    el.hass = { ...hass, states: { ...hass.states, "lock.front": { ...hass.states["lock.front"], ...{ state: "jammed" } } } };
+    const held = at();
+    await new Promise((r) => setTimeout(r, 600));
+    return { before, held, after: at() };
+  });
+  assert.ok(places.before > 0);
+  assert.equal(places.held, places.before);
+  assert.equal(places.after, 0);
+});

@@ -226,7 +226,7 @@ entities:
 | `entities` | list | the ones found | The devices shown, in this order. An item is an entity id, or an object with `entity` and its options, which its unfolded card then has too: `name`, `hidden: true` (kept in the list, not shown), `image`, `finish`, `door_entity`, `battery_entity`, `confirm`, `code`… |
 | `exclude` | list | | Devices left out of the ones found (YAML only) |
 | `title` | string | the room's name | Card title |
-| `sort` | string | `state`, or `config` with `entities` | `state` (what is not locked first), `config` (the order of the list) or `name`. The tiles keep their places for a minute after they moved or the card was touched, and while one is unfolded: never under a finger about to tap again. |
+| `sort` | string | `state`, or `config` with `entities` | `state` (what is not locked first), `config` (the order of the list) or `name`. The tiles keep their places for a minute after they moved or the card was touched (ten seconds for a new alert), and while one is unfolded: never under a finger about to tap again. |
 | `columns` | number | `2` | Tiles in a row, 1 to 4; one on a very narrow card |
 | `illustration` | boolean | `true` | The illustrated header (`false`: the plain header) |
 | `illustration_theme` | string | `auto` | `auto` (night with a dark theme), `day` or `night` |

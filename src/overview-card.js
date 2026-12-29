@@ -83,6 +83,7 @@ export class SmartLockOverviewCard extends OvCard {
       tone: STATE_COLORS[cls],
       on: true,
       na,
+      urgent: !na && cls === "crit",
       rank: na ? 0 : cls === "ok" ? (low ? 1 : 0) : cls === "crit" ? 3 : 2,
       kindName: this._t(`img_${family}`),
       pic: this._picture(conf, state),

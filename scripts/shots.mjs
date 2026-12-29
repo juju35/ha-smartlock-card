@@ -9,6 +9,9 @@ const section = (key) => `[data-section="${key}"]`;
 export const twin = (shot) => ({ ...shot, file: `${shot.file}-${shot.theme === "light" ? "dark" : "light"}`, theme: shot.theme === "light" ? "dark" : "light" });
 const withTwins = (list) => list.flatMap((s) => [s, twin(s)]);
 
+// A third lock beside the two of the mock home.
+const OVERVIEW = families.lever;
+
 export const shots = withTwins([
   { file: "card", type: "smartlock-card", theme: "light", width: 460, config: {}, clicks: [section("activity")] },
   { file: "card-open", type: "smartlock-card", theme: "light", width: 460, config: {}, overrides: opening, clicks: [section("settings")] },
@@ -17,6 +20,11 @@ export const shots = withTwins([
   { file: "mini-card", type: "smartlock-mini-card", theme: "light", width: 380, config: {} },
   { file: "mini-card-garage", type: "smartlock-mini-card", theme: "light", width: 380, config: { entity: "lock.garage" } },
   { file: "mini-card-room", type: "smartlock-mini-card", theme: "light", width: 380, config: { entity: "lock.garage", room_type: "garage" } },
+  // The overview: its tiles, a lock unfolded, its plain header, a single lock.
+  { file: "overview-tiles", type: "smartlock-overview-card", theme: "light", width: 460, config: {}, extra: OVERVIEW },
+  { file: "overview-open", type: "smartlock-overview-card", theme: "light", width: 460, config: {}, extra: OVERVIEW, clicks: ['[data-k="o-lock.porte_entree"]'] },
+  { file: "overview-plain", type: "smartlock-overview-card", theme: "light", width: 460, config: { illustration: false }, extra: OVERVIEW },
+  { file: "overview-single", type: "smartlock-overview-card", theme: "light", width: 460, config: { entities: ["lock.porte_entree"] } },
   { file: "mini-card-zoom", type: "smartlock-mini-card", theme: "light", width: 460, config: {}, clicks: [".zoom"] },
 ]);
 

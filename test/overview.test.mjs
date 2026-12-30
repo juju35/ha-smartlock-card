@@ -305,3 +305,16 @@ live("a list of one keeps the header of the lists with `fold`, and its own witho
   assert.deepEqual(await read(false), [false, true, "The list", 1, true]);
   assert.deepEqual((await read()).slice(0, 2), [true, false]);
 });
+
+live("the drawings of a device, for a page that lets them be chosen: those of the editor, whatever is set", TAG, {}, async (page) => {
+  const r = await page.evaluate((entity) => {
+    const el = document.querySelector("#root").firstElementChild;
+    const read = (more) => el.constructor.pictures({ hass: el._hass, entry: { entity, name: "Here", ...more }, language: "en" });
+    const { options, auto, list } = read();
+    return { options, auto, list, same: read({ image: list.at(-1).value }).auto };
+  }, "lock.front");
+  assert.deepEqual(r.options, ["image", "finish"]);
+  assert.ok(r.auto);
+  assert.equal(r.same, r.auto, "the one it has by itself, whatever is set");
+  assert.ok(r.list.length > 5 && r.list.every((x) => r.options.includes(x.option) && x.value && x.label && /<(svg|img)/.test(x.art)));
+});

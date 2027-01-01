@@ -39,6 +39,7 @@ export default {
   show_icon: "Afișează pictograma de stare în antet",
   show_title: "Afișează titlul",
   show_subtitle: "Afișează subtitlul",
+  animations: "Animații",
   illustration: "Antet ilustrat (ușă și încuietoare)",
   illustration_theme: "Tema ilustrației",
   theme_auto: "Automat: noapte cu o temă întunecată, zi cu o temă luminoasă",

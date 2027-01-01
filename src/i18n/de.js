@@ -39,6 +39,7 @@ export default {
   show_icon: "Zustandssymbol in der Kopfzeile anzeigen",
   show_title: "Titel anzeigen",
   show_subtitle: "Untertitel anzeigen",
+  animations: "Animationen",
   illustration: "Illustrierte Kopfzeile (Tür und Schloss)",
   illustration_theme: "Thema der Illustration",
   theme_auto: "Automatisch: Nacht bei dunklem Thema, Tag bei hellem Thema",

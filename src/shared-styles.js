@@ -802,7 +802,7 @@ export class SmartLockBase extends HTMLElement {
     if (img && img !== "auto" && !FAMILIES[img]) src = img;
     else {
       const [family, finish] = FAMILIES[img] ? [img] : autoImage(this._hass, lock.entity_id);
-      src = svgUri(lockSvg(state, family, this._config.finish || finish));
+      src = svgUri(lockSvg(state, family, this._config.finish || finish), this._config.animations === false);
     }
     return `<div class="picture clickable" data-entity="${esc(lock.entity_id)}" role="button" tabindex="0" aria-label="${esc(this._config.title || name(this._hass, lock.entity_id))}"><img src="${esc(src)}" alt=""></div>`;
   }

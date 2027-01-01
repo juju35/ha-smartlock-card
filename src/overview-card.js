@@ -15,7 +15,7 @@ const UNLOCKED = new Set(["unlocked", "open", "opening", "unlocking"]);
 export class SmartLockOverviewCard extends OvCard {
   static tag = "smartlock-overview-card";
   static full = "smartlock-card";
-  static defaults = { illustration: true, illustration_theme: "auto", room_type: "default", columns: 2 };
+  static defaults = { illustration: true, animations: true, illustration_theme: "auto", room_type: "default", columns: 2 };
   static styles = `${BANNER_STYLE}
     :host { --sl-ok: var(--success-color, #43a047); --sl-warn: var(--warning-color, #ffa600); --sl-crit: var(--error-color, #db4437); --sl-active: var(--info-color, #039be5); }
     .banner { --sw: var(--scene-w); }
@@ -41,7 +41,7 @@ export class SmartLockOverviewCard extends OvCard {
     let card = readers.get(conf.entity);
     if (card?._ovKey !== key) {
       card = document.createElement("smartlock-card");
-      card.setConfig({ type: "custom:smartlock-card", ...conf });
+      card.setConfig({ type: "custom:smartlock-card", ...conf, ...(this._config.animations === false ? { animations: false } : {}) });
       card._ovKey = key;
       readers.set(conf.entity, card);
     }
@@ -54,7 +54,7 @@ export class SmartLockOverviewCard extends OvCard {
     const img = conf.image;
     if (img && !["auto", "none"].includes(img) && !FAMILIES[img]) return `<img src="${esc(img)}" alt="">`;
     const [family, finish] = FAMILIES[img] ? [img] : autoImage(this._hass, conf.entity);
-    return `<img src="${esc(svgUri(lockSvg(state, family, conf.finish || finish)))}" alt="">`;
+    return `<img src="${esc(svgUri(lockSvg(state, family, conf.finish || finish), this._config.animations === false))}" alt="">`;
   }
 
   _item(conf) {
@@ -165,6 +165,7 @@ export const SmartLockOverviewCardEditor = ovEditor({
     { name: "sort", selector: choice(tr, ["config", "state", "name"], "ov_sort_") },
     { name: "columns", selector: { number: { min: 1, max: 4, mode: "slider" } } },
     { name: "illustration", selector: { boolean: {} } },
+    { name: "animations", selector: { boolean: {} } },
     { name: "illustration_theme", selector: choice(tr, ["auto", "day", "night"], "theme_") },
     { name: "room_type", selector: choice(tr, ["default", ...ROOM_TYPES], "room_") },
   ],

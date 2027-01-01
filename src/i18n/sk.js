@@ -39,6 +39,7 @@ export default {
   show_icon: "Zobraziť ikonu stavu v hlavičke",
   show_title: "Zobraziť názov",
   show_subtitle: "Zobraziť podnázov",
+  animations: "Animácie",
   illustration: "Ilustrovaná hlavička (dvere a zámok)",
   illustration_theme: "Téma ilustrácie",
   theme_auto: "Automaticky: noc s tmavou témou, deň so svetlou témou",

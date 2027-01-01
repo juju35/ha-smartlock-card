@@ -39,6 +39,7 @@ export default {
   show_icon: "Visa statusikonen i sidhuvudet",
   show_title: "Visa rubrik",
   show_subtitle: "Visa underrubrik",
+  animations: "Animationer",
   illustration: "Illustrerad rubrik (dörr och lås)",
   illustration_theme: "Illustrationens tema",
   theme_auto: "Automatiskt: natt med ett mörkt tema, dag med ett ljust tema",

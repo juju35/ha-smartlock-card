@@ -39,6 +39,7 @@ export default {
   show_icon: "Afficher l'icône d'état dans l'en-tête",
   show_title: "Afficher le titre",
   show_subtitle: "Afficher le sous-titre",
+  animations: "Animations",
   illustration: "En-tête illustré (porte et serrure)",
   illustration_theme: "Thème de l'illustration",
   theme_auto: "Automatique : nuit avec un thème sombre, jour avec un thème clair",

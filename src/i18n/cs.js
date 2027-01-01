@@ -39,6 +39,7 @@ export default {
   show_icon: "Zobrazit ikonu stavu v záhlaví",
   show_title: "Zobrazit název",
   show_subtitle: "Zobrazit podnázev",
+  animations: "Animace",
   illustration: "Ilustrované záhlaví (dveře a zámek)",
   illustration_theme: "Motiv ilustrace",
   theme_auto: "Automaticky: noc s tmavým motivem, den se světlým motivem",

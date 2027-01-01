@@ -39,6 +39,7 @@ export default {
   show_icon: "Mostrar el icono de estado en el encabezado",
   show_title: "Mostrar el título",
   show_subtitle: "Mostrar el subtítulo",
+  animations: "Animaciones",
   illustration: "Encabezado ilustrado (puerta y cerradura)",
   illustration_theme: "Tema de la ilustración",
   theme_auto: "Automático: noche con un tema oscuro, día con un tema claro",

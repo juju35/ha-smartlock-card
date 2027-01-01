@@ -39,6 +39,7 @@ export default {
   show_icon: "Statuspictogram in de koptekst tonen",
   show_title: "Titel tonen",
   show_subtitle: "Ondertitel tonen",
+  animations: "Animaties",
   illustration: "Geïllustreerde koptekst (deur en slot)",
   illustration_theme: "Thema van de illustratie",
   theme_auto: "Automatisch: nacht met een donker thema, dag met een licht thema",

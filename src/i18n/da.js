@@ -39,6 +39,7 @@ export default {
   show_icon: "Vis statusikonet i overskriften",
   show_title: "Vis titel",
   show_subtitle: "Vis undertitel",
+  animations: "Animationer",
   illustration: "Illustreret overskrift (dør og lås)",
   illustration_theme: "Illustrationens tema",
   theme_auto: "Automatisk: nat med et mørkt tema, dag med et lyst tema",

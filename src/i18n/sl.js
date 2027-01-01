@@ -39,6 +39,7 @@ export default {
   show_icon: "Prikaži ikono stanja v glavi",
   show_title: "Prikaži naslov",
   show_subtitle: "Prikaži podnaslov",
+  animations: "Animacije",
   illustration: "Ilustrirana glava (vrata in ključavnica)",
   illustration_theme: "Tema ilustracije",
   theme_auto: "Samodejno: noč s temno temo, dan s svetlo temo",

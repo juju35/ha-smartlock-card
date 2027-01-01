@@ -186,6 +186,7 @@ language: fr
 | `image` | both | `auto` | Lock picture: `auto` (per model), `retrofit`, `knob`, `compact`, `keypad`, `lever`, `reader`, `padlock`, `none`, or the URL of your own picture (e.g. `/local/my-lock.png`) |
 | `finish` | both | Per model | Finish of the drawn picture: `white`, `black` or `steel` |
 | `illustration` | both | `true` | Illustrated header, 90 px high: the name and the state on the wall at the left, the door with the lock picture centred on it at the right, a floor strip under the whole width. The mini card shows the battery and the buttons under it. On a narrow card (300 px or less) the door gives its room to the text, and the full card shows the picture in its body. `false`: classic header |
+| `animations` | both | `true` | The animations and the transitions: `false` stops everything that moves in this card, as the reduced motion setting of the system does for all of them |
 | `illustration_theme` | both | `auto` | `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `room_type` | both | — | The room around the door of the illustrated header. Not set: the entrance. `none`: a plain wall; or a room, with its walls, its floor and its furniture: `living`, `kitchen`, `dining`, `bedroom`, `kids`, `nursery`, `teen`, `guest`, `bathroom`, `toilets`, `hallway`, `entry`, `office`, `laundry`, `garage`, `workshop`, `cellar`, `attic`, `cinema`, `gym`, `games`, `loggia`, `veranda`, `terrace`, `garden`, `pool` |
 | `show_icon` | both | `true` | 40 px mdi state icon in the header, in the state color (green locked, amber unlocked, blue while moving, red jammed, grey unknown). On the full card, the zoomed-in mini and the illustrated mini it sits at the left of the title; on the **compact** classic mini card (`illustration: false`) it is only a fallback, shown when the picture is off |
@@ -233,6 +234,7 @@ entities:
 | `columns` | number | `2` | Tiles in a row, 1 to 4; one on a very narrow card |
 | `fold` | boolean / `auto` | — | Folds the card on its header, with the button of the mini cards: `true` folded, `false` unfolded, `auto` unfolded when a lock is unlocked, or something is wrong. A single device then has the header of a list. Not set, nothing folds. **YAML only** |
 | `illustration` | boolean | `true` | The illustrated header (`false`: the plain header) |
+| `animations` | boolean | `true` | The animations and the transitions: `false` stops everything that moves in this card, as the reduced motion setting of the system does for all of them |
 | `illustration_theme` | string | `auto` | `auto` (night with a dark theme), `day` or `night` |
 | `room_type` | string | `default` | The room of the header, as on the other cards |
 | `language` | string | Home Assistant's | The card's language |

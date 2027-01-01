@@ -39,6 +39,7 @@ export default {
   show_icon: "Pokaż ikonę stanu w nagłówku",
   show_title: "Pokaż tytuł",
   show_subtitle: "Pokaż podtytuł",
+  animations: "Animacje",
   illustration: "Ilustrowany nagłówek (drzwi i zamek)",
   illustration_theme: "Motyw ilustracji",
   theme_auto: "Automatycznie: noc przy ciemnym motywie, dzień przy jasnym motywie",

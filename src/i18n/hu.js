@@ -39,6 +39,7 @@ export default {
   show_icon: "Állapotikon megjelenítése a fejlécben",
   show_title: "Cím megjelenítése",
   show_subtitle: "Alcím megjelenítése",
+  animations: "Animációk",
   illustration: "Illusztrált fejléc (ajtó és zár)",
   illustration_theme: "Az illusztráció témája",
   theme_auto: "Automatikus: éjszaka sötét témával, nappal világos témával",

@@ -39,6 +39,7 @@ export default {
   show_icon: "Show the state icon in the header",
   show_title: "Show title",
   show_subtitle: "Show subtitle",
+  animations: "Animations",
   illustration: "Illustrated header (door and lock)",
   illustration_theme: "Illustration theme",
   theme_auto: "Automatic: night with a dark theme, day with a light theme",

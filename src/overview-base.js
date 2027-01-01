@@ -372,7 +372,7 @@ export class OvCard extends HTMLElement {
       panel.className = "ovpanel";
       panel._ovKey = key;
       const card = document.createElement(tag);
-      card.setConfig({ type: `custom:${tag}`, ...(this._config.language ? { language: this._config.language } : {}), ...this._full({ ...item, conf }), illustration: false });
+      card.setConfig({ type: `custom:${tag}`, ...(this._config.language ? { language: this._config.language } : {}), ...this._full({ ...item, conf }), illustration: false, ...(this._config.animations === false ? { animations: false } : {}) });
       const close = document.createElement("button");
       close.className = "ovclose";
       close.dataset.k = "close";
@@ -405,7 +405,7 @@ export class OvCard extends HTMLElement {
     this._opened = id;
     this._update();
     // Once drawn: <ha-card> has no height before.
-    if (id) requestAnimationFrame(() => this._panel?.getBoundingClientRect().bottom > window.innerHeight && this._panel.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    if (id) requestAnimationFrame(() => this._panel?.getBoundingClientRect().bottom > window.innerHeight && this._panel.scrollIntoView({ block: "nearest", behavior: this._config.animations === false ? "auto" : "smooth" }));
     else if (from && this._keyboard) this.shadowRoot.querySelector(`[data-k="o-${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
   }
 

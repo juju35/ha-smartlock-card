@@ -39,6 +39,7 @@ export default {
   show_icon: "Rādīt stāvokļa ikonu galvenē",
   show_title: "Rādīt virsrakstu",
   show_subtitle: "Rādīt apakšvirsrakstu",
+  animations: "Animācijas",
   illustration: "Ilustrēta galvene (durvis un slēdzene)",
   illustration_theme: "Ilustrācijas tēma",
   theme_auto: "Automātiski: nakts ar tumšu tēmu, diena ar gaišu tēmu",

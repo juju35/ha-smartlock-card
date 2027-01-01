@@ -39,6 +39,7 @@ export default {
   show_icon: "Прикажи иконицу стања у заглављу",
   show_title: "Прикажи наслов",
   show_subtitle: "Прикажи поднаслов",
+  animations: "Анимације",
   illustration: "Илустровано заглавље (врата и брава)",
   illustration_theme: "Тема илустрације",
   theme_auto: "Аутоматски: ноћ уз тамну тему, дан уз светлу тему",

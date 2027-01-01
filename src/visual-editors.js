@@ -128,7 +128,7 @@ export class SmartLockEditorBase extends HTMLElement {
   }
 
   _toggles() {
-    return [["illustration", true], ["show_icon", true], ["show_picture", true], ["show_controls", true], ["show_open", true], ...this.constructor.toggles];
+    return [["illustration", true], ["animations", true], ["show_icon", true], ["show_picture", true], ["show_controls", true], ["show_open", true], ...this.constructor.toggles];
   }
 
   _render() {
